@@ -1,0 +1,661 @@
+import os
+import time
+import pandas as pd
+import streamlit as st
+
+# Sinkronkan Streamlit Cloud secrets ke environment sebelum modul rag dimuat.
+if st.runtime.exists():
+    try:
+        for _k, _v in st.secrets.items():
+            if isinstance(_v, (str, int, float, bool)):
+                os.environ.setdefault(_k, str(_v))
+    except Exception:
+        pass
+
+import rag
+from rag import (LLM_MODEL, TOP_K, VISION_MODEL, ask_with_memory,
+                 dataset_summary, generate, is_dataset_query,
+                 relevansi_konteks, search)
+
+MODEL_OPTIONS = [
+    "gemini-3-8-flash",
+    "deepseek-v4-1-flash",
+    "glm-5-3-flash",
+    "solar-mini-4-5:free",
+    "qwen3-8-flash",
+]
+
+VISION_OPTIONS = [
+    "gemini-3-8-flash",
+    "gemini-4-argon",
+    "gemini-4-hydrogen",
+]
+
+st.set_page_config(
+    page_title="SkinCare Lab — Multimodal RAG",
+    page_icon="SC",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+# ---------------------------------------------------------------------------
+# SESSION STATE DEFAULTS
+# ---------------------------------------------------------------------------
+if "page" not in st.session_state:
+    st.session_state.page = "Chat"
+if "msg" not in st.session_state:
+    st.session_state.msg = []
+if "lc_history" not in st.session_state:
+    st.session_state.lc_history = []
+if "cmp_history" not in st.session_state:
+    st.session_state.cmp_history = []
+if "model_chat" not in st.session_state:
+    st.session_state.model_chat = LLM_MODEL if LLM_MODEL in MODEL_OPTIONS else MODEL_OPTIONS[0]
+if "model_vision" not in st.session_state:
+    st.session_state.model_vision = VISION_MODEL if VISION_MODEL in VISION_OPTIONS else VISION_OPTIONS[0]
+if "pakai_memori" not in st.session_state:
+    st.session_state.pakai_memori = True
+if "ekstraktif" not in st.session_state:
+    st.session_state.ekstraktif = False
+if "model_banding" not in st.session_state:
+    st.session_state.model_banding = ["gemini-3-8-flash", "glm-5-3-flash", "deepseek-v4-1-flash"]
+
+
+# ---------------------------------------------------------------------------
+# SWISS EDITORIAL CSS (LIGHT THEME LOCKED + HIGH CONTRAST)
+# ---------------------------------------------------------------------------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+:root {
+    --blue: #0022FF;
+    --bg: #FFFFFF;
+    --stone: #EDEBE4;
+    --mint: #C5FFBE;
+    --blush: #FFD5D5;
+    --ink: #0F172A;
+    --muted: #475569;
+    --line: #CBD4FF;
+    color-scheme: light !important;
+}
+
+/* Sembunyikan chrome bawaan Streamlit */
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"],
+#MainMenu,
+footer {
+    display: none !important;
+}
+
+html, body,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+[data-testid="stBottom"],
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"] {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.block-container {
+    max-width: 1120px !important;
+    padding-top: 1.25rem !important;
+    padding-bottom: 6.5rem !important;
+}
+
+/* Pastikan teks markdown & widget selalu kontras di atas latar putih */
+[data-testid="stMarkdownContainer"],
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] span:not(.sc-brand-title):not(.sc-section-title):not(.sc-empty-tag):not(.sc-section-mono),
+label,
+[data-testid="stWidgetLabel"] p {
+    color: #0F172A !important;
+}
+
+/* Topbar buttons & popover */
+div.stButton > button,
+div[data-testid="stPopover"] > button {
+    white-space: nowrap !important;
+}
+
+div.stButton > button[kind="secondary"],
+div[data-testid="stPopover"] > button {
+    border-radius: 0px !important;
+    font-family: 'Space Grotesk', sans-serif !important;
+    font-weight: 600 !important;
+    font-size: 0.88rem !important;
+    border: 1px solid transparent !important;
+    background-color: #FFFFFF !important;
+    color: #0022FF !important;
+    padding: 0.38rem 0.55rem !important;
+    box-shadow: none !important;
+}
+
+div.stButton > button[kind="secondary"] p,
+div[data-testid="stPopover"] > button p,
+div[data-testid="stPopover"] > button svg {
+    color: #0022FF !important;
+    fill: #0022FF !important;
+}
+
+div.stButton > button[kind="secondary"]:hover,
+div[data-testid="stPopover"] > button:hover {
+    border-color: #0022FF !important;
+    background-color: #F4F6FF !important;
+}
+
+div.stButton > button[kind="primary"] {
+    border-radius: 0px !important;
+    font-family: 'Space Grotesk', sans-serif !important;
+    font-weight: 600 !important;
+    font-size: 0.9rem !important;
+    border: 1px solid #0022FF !important;
+    background-color: #0022FF !important;
+    color: #FFFFFF !important;
+    padding: 0.38rem 0.7rem !important;
+    box-shadow: none !important;
+}
+
+div.stButton > button[kind="primary"] p,
+div.stButton > button[kind="primary"] span {
+    color: #FFFFFF !important;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background-color: #0018B8 !important;
+}
+
+/* Popover panel & dropdown kontras terang */
+[data-testid="stPopoverBody"],
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+div[data-baseweb="select"] > div,
+ul[role="listbox"],
+ul[role="listbox"] li {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border-radius: 0px !important;
+}
+
+/* Chat input: paksa seluruh lapisan dalam putih + teks hitam tegas */
+[data-testid="stChatInput"] {
+    border-radius: 0px !important;
+    border: 1.5px solid #0022FF !important;
+    background-color: #FFFFFF !important;
+    box-shadow: 4px 4px 0px #EDEBE4 !important;
+}
+
+[data-testid="stChatInput"] > div,
+[data-testid="stChatInput"] [data-baseweb="textarea"],
+[data-testid="stChatInput"] [data-baseweb="base-input"] {
+    background-color: #FFFFFF !important;
+    border-radius: 0px !important;
+    color: #0F172A !important;
+}
+
+[data-testid="stChatInput"] textarea {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    caret-color: #0022FF !important;
+    font-family: 'Inter', sans-serif !important;
+    -webkit-text-fill-color: #0F172A !important;
+}
+
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #64748B !important;
+    -webkit-text-fill-color: #64748B !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stChatInput"] button,
+[data-testid="stChatInputSubmitButton"],
+[data-testid="stChatInput"] svg {
+    background-color: transparent !important;
+    color: #0022FF !important;
+    fill: #0022FF !important;
+}
+
+/* Chat messages */
+[data-testid="stChatMessage"] {
+    border-radius: 0px !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    padding: 1rem 1.2rem !important;
+    margin-bottom: 0.75rem !important;
+}
+
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+    background-color: #F7F8FF !important;
+    border-left: 3px solid #0022FF !important;
+}
+
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
+    background-color: #FFFFFF !important;
+    border-left: 3px solid #0F172A !important;
+}
+
+[data-testid="stExpander"],
+[data-testid="stDataFrame"] {
+    border-radius: 0px !important;
+    border-color: #CBD4FF !important;
+    background-color: #FFFFFF !important;
+}
+
+/* Brand & section bar */
+.sc-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+}
+.sc-brand-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.08rem;
+    color: #0022FF !important;
+    letter-spacing: -0.02em;
+}
+.sc-nav-rule {
+    border-bottom: 1px solid #CBD4FF;
+    margin: 0.35rem 0 1rem 0;
+}
+.sc-section-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1.5px solid #0022FF;
+    border-bottom: 1px solid #E2E8F0;
+    padding: 0.6rem 0;
+    margin-bottom: 1rem;
+}
+.sc-section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.02rem;
+    color: #0022FF !important;
+}
+.sc-section-mono {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.74rem;
+    color: #475569 !important;
+}
+.sc-empty-box {
+    border: 1px solid #CBD4FF;
+    border-left: 3px solid #0022FF;
+    background: #F7F8FF;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+    color: #0F172A !important;
+}
+.sc-empty-tag {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border: 1px solid #0022FF;
+    color: #0022FF !important;
+    background: #FFFFFF;
+    margin-right: 6px;
+    margin-top: 6px;
+}
+.sc-empty-tag.blush {
+    background: #FFD5D5;
+}
+.sc-cmp-card {
+    border: 1px solid #CBD4FF;
+    border-top: 3px solid #0022FF;
+    padding: 0.75rem 1rem;
+    background: #FFFFFF;
+    margin-bottom: 0.5rem;
+}
+.sc-cmp-card.norag {
+    border-top-color: #94A3B8;
+    background: #F8FAFC;
+}
+.sc-cmp-head {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #0022FF !important;
+    text-transform: uppercase;
+}
+.sc-cmp-card.norag .sc-cmp-head {
+    color: #475569 !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# TOP NAVIGATION BAR
+# ---------------------------------------------------------------------------
+nav_l, nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.6, 0.8, 1.55, 0.95, 1.25, 0.85])
+
+with nav_l:
+    st.markdown(
+        """
+        <div class="sc-brand">
+            <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                <path d="M2 2H23L30 9V30H2V2Z" stroke="#0022FF" stroke-width="1.6" fill="#FFFFFF"/>
+                <path d="M23 2V9H30" stroke="#0022FF" stroke-width="1.4"/>
+                <text x="6.5" y="20" fill="#0022FF" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">SC</text>
+            </svg>
+            <span class="sc-brand-title">SkinCare Lab</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+with nav_c1:
+    if st.button("Chat", type="primary" if st.session_state.page == "Chat" else "secondary", width="stretch"):
+        st.session_state.page = "Chat"
+        st.rerun()
+
+with nav_c2:
+    if st.button("Perbandingan", type="primary" if st.session_state.page == "Perbandingan" else "secondary", width="stretch"):
+        st.session_state.page = "Perbandingan"
+        st.rerun()
+
+with nav_c3:
+    if st.button("Dataset", type="primary" if st.session_state.page == "Dataset" else "secondary", width="stretch"):
+        st.session_state.page = "Dataset"
+        st.rerun()
+
+with nav_c4:
+    with st.popover("Setelan", width="stretch"):
+        st.session_state.model_chat = st.selectbox(
+            "Model Chat (Text)",
+            MODEL_OPTIONS,
+            index=MODEL_OPTIONS.index(st.session_state.model_chat)
+            if st.session_state.model_chat in MODEL_OPTIONS else 0,
+        )
+        st.session_state.model_vision = st.selectbox(
+            "Model Vision (Image-to-Text)",
+            VISION_OPTIONS,
+            index=VISION_OPTIONS.index(st.session_state.model_vision)
+            if st.session_state.model_vision in VISION_OPTIONS else 0,
+        )
+        st.session_state.pakai_memori = st.toggle(
+            "Memori LangChain (penuh per sesi)",
+            value=st.session_state.pakai_memori,
+        )
+        st.session_state.ekstraktif = st.toggle(
+            "Mode ekstraktif (tanpa LLM)",
+            value=st.session_state.ekstraktif,
+        )
+        st.session_state.model_banding = st.multiselect(
+            "Model di halaman Perbandingan",
+            MODEL_OPTIONS,
+            default=st.session_state.model_banding,
+        )
+
+with nav_c5:
+    if st.button("Reset", width="stretch"):
+        st.session_state.msg = []
+        st.session_state.lc_history.clear()
+        st.session_state.cmp_history = []
+        st.rerun()
+
+st.markdown('<div class="sc-nav-rule"></div>', unsafe_allow_html=True)
+
+if not rag.os.getenv("OPENAI_API_KEY"):
+    st.warning("`OPENAI_API_KEY` kosong — fitur Vision (Image-to-Text) & LLM belum aktif.")
+
+
+# ---------------------------------------------------------------------------
+# HALAMAN 1: CHAT MULTIMODAL + MEMORI LANGCHAIN TANPA BATAS GILIRAN
+# ---------------------------------------------------------------------------
+if st.session_state.page == "Chat":
+    mem_lbl = f"MEMORY ON ({len(st.session_state.lc_history) // 2} turns)" if st.session_state.pakai_memori else "MEMORY OFF"
+    st.markdown(
+        f"""
+        <div class="sc-section-bar">
+            <span class="sc-section-title">Chat Multimodal · Text &amp; Vision RAG</span>
+            <span class="sc-section-mono">{st.session_state.model_chat} · {st.session_state.model_vision} · {mem_lbl}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if not st.session_state.msg:
+        st.markdown(
+            """
+            <div class="sc-empty-box">
+                Tanyakan keluhan atau kondisi kulit, atau unggah foto kulit langsung di kolom chat di bawah.
+                <div>
+                    <span class="sc-empty-tag">Text-to-Text</span>
+                    <span class="sc-empty-tag">Image-to-Text</span>
+                    <span class="sc-empty-tag">Visual + Text</span>
+                    <span class="sc-empty-tag blush">LangChain Session Memory</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    for m in st.session_state.msg:
+        with st.chat_message(m["role"]):
+            if m.get("image"):
+                st.image(m["image"], width=230)
+            if m.get("content"):
+                st.markdown(m["content"])
+            if m.get("visual_note"):
+                with st.expander("Observasi Visual (Image-to-Text)", expanded=False):
+                    st.markdown(m["visual_note"])
+            if m.get("standalone_query"):
+                st.caption(f"`QUERY` {m['standalone_query']}")
+
+    prompt_val = st.chat_input(
+        "Tulis pertanyaan kulit atau lampirkan foto (Image-to-Text / Visual+Text)...",
+        accept_file=True,
+        file_type=["png", "jpg", "jpeg", "webp"],
+        key="chat_main_input",
+    )
+
+    if prompt_val:
+        user_text = (prompt_val.text or "").strip() if hasattr(prompt_val, "text") else str(prompt_val).strip()
+        files = getattr(prompt_val, "files", None) or []
+        img_bytes = files[0].getvalue() if files else None
+
+        if user_text or img_bytes is not None:
+            with st.chat_message("user"):
+                if img_bytes is not None:
+                    st.image(img_bytes, width=230)
+                if user_text:
+                    st.markdown(user_text)
+                else:
+                    st.caption("_(Foto kulit diunggah — mode Image-to-Text)_")
+
+            visual_note = ""
+            standalone_query = ""
+            with st.chat_message("assistant"):
+                try:
+                    spinner_msg = "Menganalisis gambar & mencari referensi..." if img_bytes else "Mencari referensi..."
+                    with st.spinner(spinner_msg):
+                        res = ask_with_memory(
+                            question=user_text,
+                            image_bytes=img_bytes,
+                            history=st.session_state.lc_history if st.session_state.pakai_memori else None,
+                            k=TOP_K,
+                            use_llm=not st.session_state.ekstraktif,
+                            chat_model=st.session_state.model_chat,
+                            vision_model=st.session_state.model_vision,
+                        )
+                    teks = res["answer"]
+                    visual_note = res.get("visual_note", "")
+                    sq = res.get("standalone_query", "")
+                    if sq and sq.lower() != user_text.lower():
+                        standalone_query = sq
+                except Exception as exc:
+                    teks = f"Error: `{type(exc).__name__}: {exc}`"
+
+                st.markdown(teks)
+                if visual_note:
+                    with st.expander("Observasi Visual (Image-to-Text)", expanded=False):
+                        st.markdown(visual_note)
+                if standalone_query:
+                    st.caption(f"`QUERY` {standalone_query}")
+
+            st.session_state.msg.extend([
+                {
+                    "role": "user",
+                    "content": user_text or "_(Foto kulit diunggah)_",
+                    "image": img_bytes,
+                },
+                {
+                    "role": "assistant",
+                    "content": teks,
+                    "visual_note": visual_note,
+                    "standalone_query": standalone_query,
+                },
+            ])
+
+
+# ---------------------------------------------------------------------------
+# HALAMAN 2: PERBANDINGAN MODEL (KOLOM CHAT TERSENDIRI)
+# ---------------------------------------------------------------------------
+elif st.session_state.page == "Perbandingan":
+    st.markdown(
+        """
+        <div class="sc-section-bar">
+            <span class="sc-section-title">Perbandingan Model · RAG vs Non-RAG</span>
+            <span class="sc-section-mono">STATELESS BENCHMARK · SINGLE RETRIEVAL PASS</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if not st.session_state.cmp_history:
+        st.markdown(
+            """
+            <div class="sc-empty-box">
+                Ketik pertanyaan di kolom chat di bawah untuk membandingkan jawaban
+                <b>dengan RAG</b> vs <b>tanpa RAG</b> antar model secara berdampingan.
+                Pilihan model dapat diatur lewat menu <b>Setelan</b> di kanan atas.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    def jalankan_perbandingan(q: str, models: list[str]):
+        hits = search(q, TOP_K)
+        if not hits:
+            return [], []
+
+        rows = []
+        total = len(models) * 2
+        progres = st.progress(0.0, text="Memanggil model...")
+        step = 0
+
+        for model in models:
+            for mode in ("RAG", "tanpa RAG"):
+                t0 = time.perf_counter()
+                try:
+                    jawaban = generate(q, hits if mode == "RAG" else None, model=model)
+                    status = "ok" if jawaban else "kosong"
+                except Exception as exc:
+                    jawaban, status = "", f"{type(exc).__name__}: {exc}"
+                detik = time.perf_counter() - t0
+
+                rows.append({
+                    "model": model,
+                    "mode": mode,
+                    "detik": round(detik, 1),
+                    "char": len(jawaban),
+                    "relevansi": relevansi_konteks(jawaban, hits) if jawaban else 0.0,
+                    "status": status,
+                    "jawaban": jawaban,
+                })
+                step += 1
+                progres.progress(step / total, text=f"{model} · {mode}")
+
+        progres.empty()
+        return hits, rows
+
+    def render_cmp_item(item: dict):
+        with st.chat_message("user"):
+            st.markdown(item["q"])
+
+        with st.chat_message("assistant"):
+            if item.get("summary"):
+                st.markdown(item["summary"])
+                return
+            if not item.get("rows"):
+                st.warning("Tidak ada konteks di atas threshold untuk pertanyaan ini.")
+                return
+
+            tabel = pd.DataFrame(item["rows"])
+            st.dataframe(
+                tabel[["model", "mode", "detik", "char", "relevansi", "status"]],
+                hide_index=True,
+                width="stretch",
+            )
+            st.bar_chart(
+                tabel.pivot(index="model", columns="mode", values="detik"),
+                height=220,
+            )
+
+            for model in tabel["model"].unique():
+                with st.expander(f"{model}", expanded=True):
+                    kolom = st.columns(2)
+                    for col, mode in zip(kolom, ("RAG", "tanpa RAG")):
+                        baris = tabel[(tabel["model"] == model) & (tabel["mode"] == mode)].iloc[0]
+                        cls = "sc-cmp-card" if mode == "RAG" else "sc-cmp-card norag"
+                        with col:
+                            st.markdown(
+                                f"""
+                                <div class="{cls}">
+                                    <div class="sc-cmp-head">{mode} · {baris['detik']}s · rel {baris['relevansi']}</div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+                            st.markdown(baris["jawaban"] or "_(kosong)_")
+
+    for entry in st.session_state.cmp_history:
+        render_cmp_item(entry)
+
+    cmp_q = st.chat_input(
+        "Ketik pertanyaan untuk dibandingkan antar model (mis. apa penyebab jerawat?)...",
+        key="chat_cmp_input",
+    )
+
+    if cmp_q:
+        q_txt = cmp_q.strip()
+        if is_dataset_query(q_txt):
+            item = {"q": q_txt, "summary": dataset_summary(), "rows": []}
+            st.session_state.cmp_history.append(item)
+            render_cmp_item(item)
+        elif not st.session_state.model_banding:
+            st.warning("Pilih minimal satu model pembanding di menu Setelan.")
+        elif not rag.os.getenv("OPENAI_API_KEY"):
+            st.error("OPENAI_API_KEY belum diisi.")
+        else:
+            hits, rows = jalankan_perbandingan(q_txt, st.session_state.model_banding)
+            item = {"q": q_txt, "hits": hits, "rows": rows}
+            st.session_state.cmp_history.append(item)
+            render_cmp_item(item)
+
+
+# ---------------------------------------------------------------------------
+# HALAMAN 3: RINGKASAN DATASET
+# ---------------------------------------------------------------------------
+else:
+    st.markdown(
+        """
+        <div class="sc-section-bar">
+            <span class="sc-section-title">Inventaris Dataset Penyakit Kulit</span>
+            <span class="sc-section-mono">INDEXED CORPUS SUMMARY</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(dataset_summary(top=40))
