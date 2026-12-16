@@ -18,7 +18,6 @@ from rag import (LLM_MODEL, TOP_K, VISION_MODEL, ask_with_memory,
                  relevansi_konteks, search)
 
 MODEL_OPTIONS = [
-    "gemini-3-8-flash",
     "deepseek-v4-1-flash",
     "glm-5-3-flash",
     "solar-mini-4-5:free",
@@ -26,7 +25,6 @@ MODEL_OPTIONS = [
 ]
 
 VISION_OPTIONS = [
-    "gemini-3-8-flash",
     "gemini-4-argon",
     "gemini-4-hydrogen",
 ]
@@ -58,7 +56,7 @@ if "pakai_memori" not in st.session_state:
 if "ekstraktif" not in st.session_state:
     st.session_state.ekstraktif = False
 if "model_banding" not in st.session_state:
-    st.session_state.model_banding = ["gemini-3-8-flash", "glm-5-3-flash", "deepseek-v4-1-flash"]
+    st.session_state.model_banding = ["gemini-4-argon", "glm-5-3-flash", "deepseek-v4-1-flash"]
 
 
 # ---------------------------------------------------------------------------
