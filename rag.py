@@ -31,8 +31,8 @@ TOP_K = int(os.getenv("TOP_K", "5"))
 MIN_SCORE = float(os.getenv("MIN_SCORE", "0.50"))
 MAX_CONTEXT = int(os.getenv("MAX_CONTEXT_CHARS", "1200"))
 
-LLM_MODEL = os.getenv("OPENAI_MODEL", "deepseek-v4-1-flash")
-VISION_MODEL = os.getenv("VISION_MODEL", "gemini-4-argon")
+LLM_MODEL = os.getenv("OPENAI_MODEL", "gemini-4-hydrogen")
+VISION_MODEL = os.getenv("VISION_MODEL", "gemini-4-hydrogen")
 LLM_BASE = os.getenv("OPENAI_BASE_URL", "https://kenari.id/v1")
 
 
