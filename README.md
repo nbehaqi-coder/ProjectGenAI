@@ -21,6 +21,9 @@ python rag.py --build --force    # bangun index/emb.npy + docs.parquet
 streamlit run app.py
 ```
 
+## Web Deploy
+https://projectgenai-group6.streamlit.app/
+
 ## Catatan
 
 - Informasi bersifat edukatif, bukan pengganti pemeriksaan atau diagnosis dokter spesialis kulit.
