@@ -462,16 +462,20 @@ def generate(
         ])
         params = {"chat_history": history, "question": question}
 
-    text = ""
-    try:
-        text = ((prompt | llm).invoke(params).content or "").strip()
-    except Exception:
-        if (model or LLM_MODEL) == VISION_MODEL:
-            raise
-    if not text and (model or LLM_MODEL) != VISION_MODEL:
-        fallback_llm = _chat_llm(model=VISION_MODEL, temperature=0.2, max_tokens=1000)
-        text = ((prompt | fallback_llm).invoke(params).content or "").strip()
-    return text
+    used_model = model or LLM_MODEL
+    candidates = [used_model] + [
+        m for m in ("qwen3-8-flash", "solar-mini-4-5:free", "gemini-4-hydrogen") if m != used_model
+    ]
+
+    for cand in candidates:
+        try:
+            cand_llm = _chat_llm(model=cand, temperature=0.2, max_tokens=1800)
+            text = ((prompt | cand_llm).invoke(params).content or "").strip()
+            if text:
+                return text
+        except Exception:
+            continue
+    return ""
 
 
 def ask(
