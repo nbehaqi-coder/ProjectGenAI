@@ -199,7 +199,7 @@ def _words(text: str) -> set[str]:
     return expanded
 
 
-def search(query: str, k: int = TOP_K) -> list[dict]:
+def search(query: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> list[dict]:
     """Ambil k dokumen paling relevan: 0,8 * cosine + 0,2 * kemiripan kata."""
     emb, docs, _ = _load()
     vec = _embedder().encode([query], normalize_embeddings=True)[0]
@@ -211,7 +211,7 @@ def search(query: str, k: int = TOP_K) -> list[dict]:
         row = docs[int(i)]
         kw = len(q & _words(f"{row['focus_area']} {row['question']}")) / len(q) if q else 0.0
         score = 0.8 * float(cosine[i]) + 0.2 * kw
-        if score >= MIN_SCORE:
+        if min_score <= 0 or score >= min_score:
             hits.append({**row, "score": round(score, 3)})
 
     return sorted(hits, key=lambda h: h["score"], reverse=True)[:k]
@@ -221,11 +221,12 @@ class SkinQARetriever(BaseRetriever):
     """Adapter LangChain BaseRetriever di atas hybrid vector index lokal."""
 
     k: int = TOP_K
+    min_score: float = MIN_SCORE
 
     def _get_relevant_documents(
         self, query: str, *, run_manager: CallbackManagerForRetrieverRun
     ) -> list[Document]:
-        hits = search(query, k=self.k)
+        hits = search(query, k=self.k, min_score=self.min_score)
         return [
             Document(
                 page_content=h["snippet"],
@@ -290,12 +291,16 @@ def dataset_summary(top: int = 30) -> str:
 # 4. LANGCHAIN LLM, VISION (IMAGE-TO-TEXT), & MEMORI
 # ---------------------------------------------------------------------------
 SYSTEM = (
-    "Anda adalah asisten edukasi kesehatan kulit. Jawab HANYA berdasarkan KONTEKS "
-    "yang diberikan (dan observasi gambar bila pengguna mengunggah foto). Kalau konteks "
-    "tidak memuat jawabannya, katakan jujur bahwa informasinya tidak ditemukan di dataset. "
-    "Jawab dalam bahasa yang sama dengan pertanyaan pengguna. Sebutkan topik (focus area) "
-    "dan sumber sebagai rujukan. Jangan memberi diagnosis pasti, resep obat keras, atau dosis; "
-    "sarankan konsultasi ke dokter spesialis kulit (Sp.KK/Sp.DVE). Jawab ringkas dan terstruktur."
+    "Gunakan konteks dataset berikut sebagai referensi utama untuk menjelaskan kemungkinan "
+    "kondisi kulit berdasarkan ciri visual atau keluhan yang ditemukan.\n\n"
+    "Aturan:\n"
+    "- Jika nama penyakit persisnya tidak tertulis di konteks, jelaskan kondisi yang gejalanya "
+    "paling mirip dengan ciri visual tersebut berdasarkan konteks.\n"
+    "- Dilarang menjawab dengan kalimat penolakan bahwa data tidak ditemukan.\n"
+    "- Jawab dalam bahasa yang sama dengan pertanyaan pengguna secara ringkas dan terstruktur.\n"
+    "- Sebutkan topik (focus area) dan sumber dari konteks sebagai rujukan.\n"
+    "- Jangan memberi diagnosis pasti, resep obat keras, atau dosis; tetap sertakan saran "
+    "untuk berkonsultasi ke dokter spesialis kulit (Sp.KK/Sp.DVE) untuk diagnosis pasti."
 )
 
 SYSTEM_TANPA_RAG = (
@@ -305,13 +310,13 @@ SYSTEM_TANPA_RAG = (
 )
 
 VISION_SYSTEM = (
-    "Anda analis visual dermatologi edukatif (Image-to-Text). Tugas Anda BUKAN mendiagnosis "
-    "secara pasti, melainkan mendeskripsikan ciri visual kulit secara objektif dari gambar "
-    "(warna, bentuk lesi/ruam, tekstur, sisik/pustula/nodul, pola sebaran) dan menyusun "
-    "kata kunci/pertanyaan pencarian medis dalam Bahasa Inggris agar cocok dengan database dermatologi.\n"
-    "Balas HANYA dalam format JSON valid berikut tanpa markdown:\n"
-    '{"visual_description": "<ringkasan ciri visual objektif dalam bahasa pertanyaan user (atau Bahasa Indonesia jika tanpa teks)>", '
-    '"search_query": "<pertanyaan atau kata kunci singkat dalam Bahasa Inggris untuk retrieval, mis. What are the symptoms and treatment of acne vulgaris?>"}'
+    "Analisis gambar kulit berikut secara objektif.\n"
+    "Identifikasi:\n"
+    "1. Lokasi dan ciri visual utama lesi (bentuk, warna, permukaan, apakah bernanah/berair/kering).\n"
+    "2. 2-3 kemungkinan istilah kondisi kulit dalam Bahasa Inggris medis yang paling mendekati ciri visual tersebut.\n\n"
+    "Jawab HANYA dengan format berikut:\n"
+    "Visual: [deskripsi singkat ciri visual dalam bahasa pertanyaan user, atau Bahasa Indonesia jika tanpa teks]\n"
+    "Keywords: [istilah 1, istilah 2, istilah 3]"
 )
 
 REWRITE_SYSTEM = (
@@ -361,7 +366,7 @@ def analyze_skin_image(
         else "Pengguna mengunggah foto kulit tanpa teks. Deskripsikan ciri visualnya dan buat query pencarian kondisi kulit yang paling relevan."
     )
 
-    llm = _chat_llm(model=vision_model or VISION_MODEL, temperature=0.1, max_tokens=350)
+    llm = _chat_llm(model=vision_model or VISION_MODEL, temperature=0.1, max_tokens=600)
     messages = [
         {"role": "system", "content": VISION_SYSTEM},
         HumanMessage(content=[
@@ -370,15 +375,18 @@ def analyze_skin_image(
         ]),
     ]
     raw = (llm.invoke(messages).content or "").strip()
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I | re.S).strip()
-    try:
-        parsed = json.loads(cleaned)
-        visual_desc = str(parsed.get("visual_description", "")).strip()
-        search_q = str(parsed.get("search_query", "")).strip()
-        if visual_desc and search_q:
-            return visual_desc, search_q
-    except Exception:
-        pass
+
+    # Parse format:
+    # Visual: ...
+    # Keywords: ...
+    v_match = re.search(r"Visual\s*:\s*(.+?)(?=\n\s*Keywords\s*:|\Z)", raw, re.I | re.S)
+    k_match = re.search(r"Keywords\s*:\s*(.+)", raw, re.I | re.S)
+    if v_match or k_match:
+        visual_desc = (v_match.group(1) if v_match else raw).strip().strip("[]").strip()
+        search_q = (k_match.group(1) if k_match else "").strip().strip("[]").strip()
+        if not search_q:
+            search_q = f"{user_text.strip()} {visual_desc[:120]}".strip()
+        return visual_desc or "Observasi visual tidak tersedia.", search_q
 
     fallback_q = f"{user_text.strip()} {raw[:180]}".strip()
     return raw or "Observasi visual tidak tersedia.", fallback_q
@@ -548,7 +556,8 @@ def ask_with_memory(
         search_query = contextualize_query(q_clean, session_history, model=chat_model)
 
     # 4. Retrieval lewat LangChain BaseRetriever
-    retriever = SkinQARetriever(k=k)
+    # Saat mode gambar (Image-to-Text), longgarkan threshold agar referensi gejala terdekat selalu masuk
+    retriever = SkinQARetriever(k=k, min_score=0.0 if image_bytes is not None else MIN_SCORE)
     docs = retriever.invoke(search_query)
     hits = [{**d.metadata, "snippet": d.page_content} for d in docs]
 
