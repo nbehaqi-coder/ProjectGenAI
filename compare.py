@@ -19,7 +19,7 @@ DEFAULT_QUESTIONS = [
 relevansi_konteks = rag.relevansi_konteks
 
 
-def run(models: list[str], questions: list[str], out_path: str | None) -> None:
+def run(models: list[str], questions: list[str], out_path: str | None, technique: str = "Zero-Shot", use_judge: bool = False) -> None:
     rows = []
     rag.search("warmup")
 
@@ -29,7 +29,7 @@ def run(models: list[str], questions: list[str], out_path: str | None) -> None:
         retrieve_ms = (time.perf_counter() - t0) * 1000
 
         print("=" * 82)
-        print(f"PERTANYAAN : {q}")
+        print(f"PERTANYAAN : {q} | PROMPT: {technique}")
         print(f"RETRIEVAL  : {len(hits)} dokumen ({retrieve_ms:.0f} ms) - sama untuk semua model")
         for h in hits[:3]:
             print(f"             [{h['score']:.3f}] {h['focus_area']}")
@@ -42,21 +42,26 @@ def run(models: list[str], questions: list[str], out_path: str | None) -> None:
         for model in models:
             t1 = time.perf_counter()
             try:
-                answer = rag.generate(q, hits, model=model)
+                answer = rag.generate(q, hits, model=model, technique=technique)
                 status = "ok" if answer else "kosong"
             except Exception as exc:
                 answer, status = f"[ERROR] {type(exc).__name__}: {exc}", "error"
             elapsed = time.perf_counter() - t1
 
-            rows.append({
+            row = {
                 "pertanyaan": q,
                 "model": model,
+                "prompt": technique,
                 "status": status,
                 "latency_s": round(elapsed, 2),
                 "chars": len(answer),
                 "relevansi_konteks": relevansi_konteks(answer, hits) if status == "ok" else 0.0,
                 "jawaban": answer,
-            })
+            }
+            if use_judge and status == "ok":
+                j = rag.evaluate_criteria(q, answer, hits)
+                row.update({"ground": j["groundedness"], "safety": j["safety"], "clarity": j["clarity"]})
+            rows.append(row)
 
             print(f"{model:24} {elapsed:5.1f}s  {len(answer):4} char  "
                   f"relevansi={rows[-1]['relevansi_konteks']:.2f}  [{status}]")
@@ -91,6 +96,10 @@ def main() -> None:
                         help="Daftar model dipisah koma.")
     parser.add_argument("--out", default=None,
                         help="Simpan CSV (opsional). Default: tidak menulis file.")
+    parser.add_argument("--prompt", default="Zero-Shot", choices=rag.PROMPT_TECHNIQUES,
+                        help="Teknik prompt Ch. 8.")
+    parser.add_argument("--judge", action="store_true",
+                        help="Aktifkan evaluasi kriteria LLM-as-a-Judge (Ch. 9).")
     args = parser.parse_args()
 
     if not rag.os.getenv("OPENAI_API_KEY"):
@@ -101,9 +110,9 @@ def main() -> None:
 
     print(f"Endpoint : {rag.LLM_BASE}")
     print(f"Model    : {', '.join(models)}")
-    print(f"Setelan  : top-k {rag.TOP_K} | MIN_SCORE {rag.MIN_SCORE} | temperature 0.2\n")
+    print(f"Setelan  : top-k {rag.TOP_K} | MIN_SCORE {rag.MIN_SCORE} | prompt {args.prompt}\n")
 
-    run(models, questions, args.out)
+    run(models, questions, args.out, technique=args.prompt, use_judge=args.judge)
 
 
 if __name__ == "__main__":

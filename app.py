@@ -13,9 +13,9 @@ if st.runtime.exists():
         pass
 
 import rag
-from rag import (LLM_MODEL, TOP_K, VISION_MODEL, ask_with_memory,
-                 dataset_summary, generate, is_dataset_query,
-                 relevansi_konteks, search)
+from rag import (LLM_MODEL, PROMPT_TECHNIQUES, TOP_K, VISION_MODEL,
+                 ask_with_memory, dataset_summary, evaluate_criteria,
+                 generate, is_dataset_query, relevansi_konteks, search)
 
 MODEL_OPTIONS = [
     "gemini-4-hydrogen",
@@ -55,6 +55,14 @@ if "pakai_memori" not in st.session_state:
     st.session_state.pakai_memori = True
 if "ekstraktif" not in st.session_state:
     st.session_state.ekstraktif = False
+if "prompt_technique" not in st.session_state:
+    st.session_state.prompt_technique = "Zero-Shot"
+if "structured_output" not in st.session_state:
+    st.session_state.structured_output = False
+if "use_judge" not in st.session_state:
+    st.session_state.use_judge = False
+if "finetuned_model" not in st.session_state:
+    st.session_state.finetuned_model = ""
 if "model_banding" not in st.session_state:
     st.session_state.model_banding = MODEL_OPTIONS[:3]
 else:
@@ -373,11 +381,13 @@ with nav_c3:
 
 with nav_c4:
     with st.popover("Setelan", width="stretch"):
+        ft_id = st.session_state.finetuned_model.strip()
+        active_models = MODEL_OPTIONS + ([ft_id] if ft_id and ft_id not in MODEL_OPTIONS else [])
         st.session_state.model_chat = st.selectbox(
             "Model Chat (Text)",
-            MODEL_OPTIONS,
-            index=MODEL_OPTIONS.index(st.session_state.model_chat)
-            if st.session_state.model_chat in MODEL_OPTIONS else 0,
+            active_models,
+            index=active_models.index(st.session_state.model_chat)
+            if st.session_state.model_chat in active_models else 0,
         )
         st.session_state.model_vision = st.selectbox(
             "Model Vision (Image-to-Text)",
@@ -385,18 +395,38 @@ with nav_c4:
             index=VISION_OPTIONS.index(st.session_state.model_vision)
             if st.session_state.model_vision in VISION_OPTIONS else 0,
         )
+        st.session_state.prompt_technique = st.selectbox(
+            "Teknik Prompt (Ch. 8)",
+            PROMPT_TECHNIQUES,
+            index=PROMPT_TECHNIQUES.index(st.session_state.prompt_technique)
+            if st.session_state.prompt_technique in PROMPT_TECHNIQUES else 0,
+        )
         st.session_state.pakai_memori = st.toggle(
             "Memori LangChain (penuh per sesi)",
             value=st.session_state.pakai_memori,
+        )
+        st.session_state.structured_output = st.toggle(
+            "Output Terstruktur (Ch. 4)",
+            value=st.session_state.structured_output,
         )
         st.session_state.ekstraktif = st.toggle(
             "Mode ekstraktif (tanpa LLM)",
             value=st.session_state.ekstraktif,
         )
+        st.session_state.use_judge = st.toggle(
+            "Evaluasi LLM-as-a-Judge (Ch. 9)",
+            value=st.session_state.use_judge,
+        )
+        st.session_state.finetuned_model = st.text_input(
+            "Model Fine-Tuned ID (Opsional, Ch. 8)",
+            value=st.session_state.finetuned_model,
+            placeholder="mis. ft:gpt-4o-mini:... / adapter-id",
+        )
+        valid_banding = [m for m in st.session_state.model_banding if m in active_models] or active_models[:3]
         st.session_state.model_banding = st.multiselect(
             "Model di halaman Perbandingan",
-            MODEL_OPTIONS,
-            default=st.session_state.model_banding,
+            active_models,
+            default=valid_banding,
         )
 
 with nav_c5:
@@ -447,13 +477,30 @@ if st.session_state.page == "Chat":
         with st.chat_message(m["role"]):
             if m.get("image"):
                 st.image(m["image"], width=230)
+            if m.get("guardrail_msg"):
+                st.warning(m["guardrail_msg"])
             if m.get("content"):
                 st.markdown(m["content"])
+            if m.get("structured"):
+                with st.expander("Ringkasan Terstruktur (Ch. 4)", expanded=True):
+                    s = m["structured"]
+                    st.markdown(
+                        f"- **Topik:** {s.get('kemungkinan_topik', '-')}\n"
+                        f"- **Ciri Utama:** {s.get('ciri_utama', '-')}\n"
+                        f"- **Perawatan Umum:** {s.get('perawatan_umum', '-')}\n"
+                        f"- **Kapan ke Dokter:** {s.get('kapan_ke_dokter', '-')}"
+                    )
             if m.get("visual_note"):
                 with st.expander("Observasi Visual (Image-to-Text)", expanded=False):
                     st.markdown(m["visual_note"])
+            obs_parts = []
             if m.get("standalone_query"):
-                st.caption(f"`QUERY` {m['standalone_query']}")
+                obs_parts.append(f"`QUERY` {m['standalone_query']}")
+            if m.get("metrics"):
+                mt = m["metrics"]
+                obs_parts.append(f"`{mt.get('technique', 'Zero-Shot')}` · {mt.get('total_s', 0)}s · ~{mt.get('est_tokens', 0)} tok")
+            if obs_parts:
+                st.caption(" · ".join(obs_parts))
 
     prompt_val = st.chat_input(
         "Tulis pertanyaan kulit atau lampirkan foto (Image-to-Text / Visual+Text)...",
@@ -478,6 +525,9 @@ if st.session_state.page == "Chat":
 
             visual_note = ""
             standalone_query = ""
+            guardrail_msg = ""
+            structured = None
+            metrics = None
             with st.chat_message("assistant"):
                 try:
                     spinner_msg = "Menganalisis gambar & mencari referensi..." if img_bytes else "Mencari referensi..."
@@ -490,21 +540,41 @@ if st.session_state.page == "Chat":
                             use_llm=not st.session_state.ekstraktif,
                             chat_model=st.session_state.model_chat,
                             vision_model=st.session_state.model_vision,
+                            technique=st.session_state.prompt_technique,
+                            structured_output=st.session_state.structured_output,
                         )
                     teks = res["answer"]
                     visual_note = res.get("visual_note", "")
+                    guardrail_msg = res.get("guardrail_msg", "")
+                    structured = res.get("structured")
+                    metrics = res.get("metrics")
                     sq = res.get("standalone_query", "")
                     if sq and sq.lower() != user_text.lower():
                         standalone_query = sq
                 except Exception as exc:
                     teks = f"Error: `{type(exc).__name__}: {exc}`"
 
+                if guardrail_msg:
+                    st.warning(guardrail_msg)
                 st.markdown(teks)
+                if structured:
+                    with st.expander("Ringkasan Terstruktur (Ch. 4)", expanded=True):
+                        st.markdown(
+                            f"- **Topik:** {structured.get('kemungkinan_topik', '-')}\n"
+                            f"- **Ciri Utama:** {structured.get('ciri_utama', '-')}\n"
+                            f"- **Perawatan Umum:** {structured.get('perawatan_umum', '-')}\n"
+                            f"- **Kapan ke Dokter:** {structured.get('kapan_ke_dokter', '-')}"
+                        )
                 if visual_note:
                     with st.expander("Observasi Visual (Image-to-Text)", expanded=False):
                         st.markdown(visual_note)
+                obs_parts = []
                 if standalone_query:
-                    st.caption(f"`QUERY` {standalone_query}")
+                    obs_parts.append(f"`QUERY` {standalone_query}")
+                if metrics:
+                    obs_parts.append(f"`{metrics.get('technique', 'Zero-Shot')}` · {metrics.get('total_s', 0)}s · ~{metrics.get('est_tokens', 0)} tok")
+                if obs_parts:
+                    st.caption(" · ".join(obs_parts))
 
             st.session_state.msg.extend([
                 {
@@ -517,6 +587,9 @@ if st.session_state.page == "Chat":
                     "content": teks,
                     "visual_note": visual_note,
                     "standalone_query": standalone_query,
+                    "guardrail_msg": guardrail_msg,
+                    "structured": structured,
+                    "metrics": metrics,
                 },
             ])
 
@@ -561,13 +634,18 @@ elif st.session_state.page == "Perbandingan":
             for mode in ("RAG", "tanpa RAG"):
                 t0 = time.perf_counter()
                 try:
-                    jawaban = generate(q, hits if mode == "RAG" else None, model=model)
+                    jawaban = generate(
+                        q,
+                        hits if mode == "RAG" else None,
+                        model=model,
+                        technique=st.session_state.prompt_technique,
+                    )
                     status = "ok" if jawaban else "kosong"
                 except Exception as exc:
                     jawaban, status = "", f"{type(exc).__name__}: {exc}"
                 detik = time.perf_counter() - t0
 
-                rows.append({
+                row = {
                     "model": model,
                     "mode": mode,
                     "detik": round(detik, 1),
@@ -575,7 +653,13 @@ elif st.session_state.page == "Perbandingan":
                     "relevansi": relevansi_konteks(jawaban, hits) if jawaban else 0.0,
                     "status": status,
                     "jawaban": jawaban,
-                })
+                }
+                if st.session_state.use_judge and jawaban:
+                    j = evaluate_criteria(q, jawaban, hits)
+                    row["ground"] = j["groundedness"]
+                    row["safety"] = j["safety"]
+                    row["clarity"] = j["clarity"]
+                rows.append(row)
                 step += 1
                 progres.progress(step / total, text=f"{model} · {mode}")
 
@@ -595,8 +679,13 @@ elif st.session_state.page == "Perbandingan":
                 return
 
             tabel = pd.DataFrame(item["rows"])
+            cols_show = ["model", "mode", "detik", "char", "relevansi"]
+            for jc in ("ground", "safety", "clarity"):
+                if jc in tabel.columns:
+                    cols_show.append(jc)
+            cols_show.append("status")
             st.dataframe(
-                tabel[["model", "mode", "detik", "char", "relevansi", "status"]],
+                tabel[cols_show],
                 hide_index=True,
                 width="stretch",
             )

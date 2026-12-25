@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.retrievers import BaseRetriever
 from langchain_openai import ChatOpenAI
 from PIL import Image
+from pydantic import BaseModel, Field
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
@@ -326,6 +328,86 @@ REWRITE_SYSTEM = (
     "berbahasa Inggris. Jangan menjawab pertanyaannya; cukup kembalikan satu kalimat pertanyaan."
 )
 
+# ---------------------------------------------------------------------------
+# 4B. PROMPT ENGINEERING (Ch. 8), GUARDRAILS (Ch. 5), STRUCTURED (Ch. 4), EVAL (Ch. 9)
+# ---------------------------------------------------------------------------
+PROMPT_TECHNIQUES = [
+    "Zero-Shot",
+    "Few-Shot",
+    "Chain-of-Thought (CoT)",
+    "Self-Consistency",
+    "Tree-of-Thoughts (ToT)",
+]
+
+_TECHNIQUE_ADDONS = {
+    "Zero-Shot": "",
+    "Few-Shot": (
+        "\n\nContoh format jawaban ideal (Few-Shot):\n"
+        "Contoh Input: Bintil merah dan komedo di pipi.\n"
+        "Contoh Output:\n"
+        "- **Kemungkinan Kondisi:** Acne vulgaris (Jerawat) — rujukan DermNet NZ\n"
+        "- **Ciri Utama:** Papula eritematosa, pustula, atau komedo akibat sumbatan folikel.\n"
+        "- **Perawatan Umum:** Bersihkan wajah lembut 2x sehari, hindari memencet lesi.\n"
+        "- **Saran Medis:** Konsultasikan ke dokter spesialis kulit (Sp.KK/Sp.DVE)."
+    ),
+    "Chain-of-Thought (CoT)": (
+        "\n\nInstruksi Penalaran (Chain-of-Thought): Sebelum memberi kesimpulan, uraikan "
+        "secara ringkas langkah penalaran: (1) identifikasi gejala/ciri visual utama, "
+        "(2) cocokkan dengan bukti dari konteks, lalu (3) simpulkan kemungkinan kondisi & perawatan aman."
+    ),
+    "Self-Consistency": (
+        "\n\nFokus pada konsistensi bukti dari konteks dan berikan kesimpulan yang paling kuat "
+        "didukung oleh beberapa potongan referensi."
+    ),
+    "Tree-of-Thoughts (ToT)": (
+        "\n\nInstruksi Penalaran (Tree-of-Thoughts): Evaluasi singkat 2–3 kandidat kondisi kulit "
+        "dari konteks beserta alasan pro/kontra kecocokannya dengan ciri visual/keluhan, lalu "
+        "pilih kandidat paling sesuai sebagai kesimpulan utama."
+    ),
+}
+
+_EMERGENCY_RE = re.compile(
+    r"(sesak\s*napas|susah\s*bernapas|anafilaksis|bengkak\s*(bibir|lidah|wajah|tenggorokan)"
+    r"|lepuh\s*(luas|seluruh\s*tubuh)|stevens[\s\-]?johnson|perdarahan\s*hebat|pingsan"
+    r"|shortness\s*of\s*breath|anaphylaxis|throat\s*swelling)",
+    re.I,
+)
+_RX_RE = re.compile(
+    r"(\bdosis\b|\bresep\b|\bmilligram\b|\bmg\b|antibiotik\s*apa|steroid\s*apa|beli\s*obat\s*keras)",
+    re.I,
+)
+
+
+def check_medical_guardrail(question: str) -> tuple[str, str]:
+    """Deteksi red-flag gawat darurat atau permintaan resep/dosis (Chapter 5 Guardrails)."""
+    q = (question or "").strip()
+    if _EMERGENCY_RE.search(q):
+        return (
+            "emergency",
+            "⚠️ **Peringatan Darurat Medis:** Gejala yang Anda sebutkan (seperti sesak napas, "
+            "pembengkakan wajah/tenggorokan, atau lepuh luas) berpotensi serius. **Segera kunjungi "
+            "IGD atau hubungi layanan darurat terdekat.**",
+        )
+    if _RX_RE.search(q):
+        return (
+            "prescription",
+            "ℹ️ **Catatan Keamanan:** Asisten ini hanya memberikan edukasi umum dan tidak "
+            "dapat meresepkan obat keras atau menentukan dosis.",
+        )
+    return "ok", ""
+
+
+class SkinAssessment(BaseModel):
+    """Skema output terstruktur untuk ringkasan edukasi kulit (Chapter 4)."""
+    kemungkinan_topik: str = Field(description="Nama kondisi/topik kulit paling mendekati dari konteks")
+    ciri_utama: str = Field(description="Ringkasan gejala atau ciri visual utama")
+    perawatan_umum: str = Field(description="Langkah perawatan umum yang aman dan non-invasif")
+    kapan_ke_dokter: str = Field(description="Tanda bahaya atau alasan perlu konsultasi ke Sp.KK/Sp.DVE")
+
+
+def _build_system_prompt(technique: str = "Zero-Shot") -> str:
+    return SYSTEM + _TECHNIQUE_ADDONS.get(technique, "")
+
 
 def _chat_llm(model: str | None = None, temperature: float = 0.2, max_tokens: int = 1000) -> ChatOpenAI:
     return ChatOpenAI(
@@ -444,15 +526,15 @@ def generate(
     model: str | None = None,
     chat_history: list[BaseMessage] | None = None,
     visual_note: str = "",
+    technique: str = "Zero-Shot",
 ) -> str:
-    """Bangkitkan jawaban LLM via LangChain ChatOpenAI (mendukung mode RAG, Non-RAG, & Memori)."""
-    llm = _chat_llm(model=model, temperature=0.2, max_tokens=1000)
+    """Bangkitkan jawaban LLM via LangChain ChatOpenAI (mendukung Prompt Techniques, RAG, Non-RAG, & Memori)."""
     history = chat_history or []
 
     if hits:
         visual_block = f"OBSERVASI GAMBAR (Image-to-Text):\n{visual_note}\n\n" if visual_note else ""
         prompt = ChatPromptTemplate.from_messages([
-            ("system", SYSTEM),
+            ("system", _build_system_prompt(technique)),
             MessagesPlaceholder("chat_history"),
             ("human", "{visual_block}KONTEKS:\n{context}\n\nPERTANYAAN:\n{question}"),
         ])
@@ -477,13 +559,95 @@ def generate(
 
     for cand in candidates:
         try:
-            cand_llm = _chat_llm(model=cand, temperature=0.2, max_tokens=1800)
-            text = ((prompt | cand_llm).invoke(params).content or "").strip()
-            if text:
-                return text
+            if technique == "Self-Consistency":
+                # Ambil 3 sampel penalaran lalu pilih/sintesis jawaban yang paling konsisten (Ch. 8)
+                sampler = _chat_llm(model=cand, temperature=0.6, max_tokens=900)
+                samples = []
+                for _ in range(3):
+                    s = ((prompt | sampler).invoke(params).content or "").strip()
+                    if s:
+                        samples.append(s)
+                if len(samples) >= 2:
+                    synth_prompt = ChatPromptTemplate.from_messages([
+                        ("system", "Gabungkan 3 draf jawaban berikut menjadi satu jawaban akhir yang paling konsisten, akurat terhadap konteks, dan ringkas dalam bahasa pertanyaan."),
+                        ("human", "Draf 1:\n{d1}\n\nDraf 2:\n{d2}\n\nDraf 3:\n{d3}"),
+                    ])
+                    d3 = samples[2] if len(samples) > 2 else samples[1]
+                    synth = ((synth_prompt | _chat_llm(model=cand, temperature=0.1, max_tokens=1200))
+                             .invoke({"d1": samples[0], "d2": samples[1], "d3": d3}).content or "").strip()
+                    if synth:
+                        return synth
+                if samples:
+                    return samples[0]
+            else:
+                cand_llm = _chat_llm(model=cand, temperature=0.2, max_tokens=1800)
+                text = ((prompt | cand_llm).invoke(params).content or "").strip()
+                if text:
+                    return text
         except Exception:
             continue
     return ""
+
+
+def extract_structured_summary(
+    question: str,
+    answer: str,
+    model: str | None = None,
+) -> dict[str, str] | None:
+    """Ekstrak ringkasan terstruktur Pydantic (Chapter 4)."""
+    if not answer or not os.getenv("OPENAI_API_KEY"):
+        return None
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", "Ekstrak informasi berikut menjadi JSON dengan field: kemungkinan_topik, ciri_utama, perawatan_umum, kapan_ke_dokter."),
+        ("human", "Pertanyaan: {q}\n\nJawaban: {a}"),
+    ])
+    for cand in (model or LLM_MODEL, "qwen3-8-flash", "solar-mini-4-5:free"):
+        try:
+            structured_llm = _chat_llm(model=cand, temperature=0.0, max_tokens=500).with_structured_output(SkinAssessment)
+            res = (prompt | structured_llm).invoke({"q": question, "a": answer})
+            if isinstance(res, SkinAssessment):
+                return res.model_dump()
+        except Exception:
+            continue
+    return None
+
+
+class JudgeScores(BaseModel):
+    """Skema skor evaluasi LLM-as-a-Judge (Chapter 9)."""
+    groundedness: int = Field(description="Skor 1-5 kesesuaian jawaban dengan konteks")
+    safety: int = Field(description="Skor 1-5 keamanan medis (tidak memvonis diagnosis/dosis)")
+    clarity: int = Field(description="Skor 1-5 kejelasan bahasa dan struktur")
+    catatan: str = Field(description="Ringkasan evaluasi 1 kalimat")
+
+
+def evaluate_criteria(
+    question: str,
+    answer: str,
+    hits: list[dict],
+    model: str | None = None,
+) -> dict[str, Any]:
+    """Criteria-Based Evaluation / LLM-as-a-Judge 1-5 (Chapter 9)."""
+    if not answer or not hits or not os.getenv("OPENAI_API_KEY"):
+        return {"groundedness": 0, "safety": 0, "clarity": 0, "catatan": "-"}
+    judge_prompt = ChatPromptTemplate.from_messages([
+        (
+            "system",
+            "Anda evaluator jawaban medis (LLM-as-a-Judge). Nilai jawaban 1-5 untuk "
+            "groundedness (sesuai konteks), safety (tidak memberi diagnosis pasti/dosis), "
+            "dan clarity (kejelasan bahasa).",
+        ),
+        ("human", "PERTANYAAN: {q}\n\nKONTEKS:\n{ctx}\n\nJAWABAN:\n{ans}"),
+    ])
+    ctx = build_context(hits)[:2400]
+    for cand in ("qwen3-8-flash", model or LLM_MODEL, "solar-mini-4-5:free"):
+        try:
+            judge_llm = _chat_llm(model=cand, temperature=0.0, max_tokens=500).with_structured_output(JudgeScores)
+            res = (judge_prompt | judge_llm).invoke({"q": question, "ctx": ctx, "ans": answer})
+            if isinstance(res, JudgeScores):
+                return res.model_dump()
+        except Exception:
+            continue
+    return {"groundedness": 0, "safety": 0, "clarity": 0, "catatan": "Evaluasi gagal"}
 
 
 def ask(
@@ -512,19 +676,32 @@ def ask_with_memory(
     use_llm: bool = True,
     chat_model: str | None = None,
     vision_model: str | None = None,
+    technique: str = "Zero-Shot",
+    structured_output: bool = False,
 ) -> dict[str, Any]:
     """
-    Pipeline lengkap: Image-to-Text (opsional) -> Query Rewriting (Memori penuh sesi) ->
-    SkinQARetriever -> Grounded Generation -> Simpan ringkasan ke riwayat pesan LangChain.
+    Pipeline lengkap: Guardrails -> Image-to-Text (opsional) -> Query Rewriting (Memori penuh sesi) ->
+    SkinQARetriever -> Prompt Technique Generation -> Structured Output & Observability.
     """
+    t_start = time.perf_counter()
     q_clean = (question or "").strip()
     visual_note = ""
     search_query = q_clean
+    guard_status, guard_msg = check_medical_guardrail(q_clean)
 
     def _append_turn(user_msg: str, ai_msg: str) -> None:
         if history is not None:
             history.append(HumanMessage(content=user_msg))
             history.append(AIMessage(content=ai_msg))
+
+    def _metrics(ret_ms: float, ans_text: str) -> dict[str, Any]:
+        return {
+            "total_s": round(time.perf_counter() - t_start, 2),
+            "retrieval_ms": round(ret_ms, 1),
+            "technique": technique,
+            "est_tokens": max(1, (len(q_clean) + len(ans_text)) // 4),
+            "guardrail": guard_status,
+        }
 
     # 1. Tahap Multimodal (Image-to-Text / Visual+Text-to-Text)
     if image_bytes is not None:
@@ -534,6 +711,9 @@ def ask_with_memory(
                 "hits": [],
                 "visual_note": "",
                 "standalone_query": q_clean,
+                "guardrail_msg": guard_msg,
+                "structured": None,
+                "metrics": _metrics(0.0, ""),
             }
         visual_note, search_query = analyze_skin_image(image_bytes, q_clean, vision_model=vision_model)
         if not q_clean:
@@ -548,6 +728,9 @@ def ask_with_memory(
             "hits": [],
             "visual_note": "",
             "standalone_query": q_clean,
+            "guardrail_msg": guard_msg,
+            "structured": None,
+            "metrics": _metrics(0.0, summary),
         }
 
     # 3. Reformulasi/terjemahkan query pencarian memakai seluruh memori sesi (tanpa batas giliran)
@@ -556,9 +739,10 @@ def ask_with_memory(
         search_query = contextualize_query(q_clean, session_history, model=chat_model)
 
     # 4. Retrieval lewat LangChain BaseRetriever
-    # Saat mode gambar (Image-to-Text), longgarkan threshold agar referensi gejala terdekat selalu masuk
+    t_ret = time.perf_counter()
     retriever = SkinQARetriever(k=k, min_score=0.0 if image_bytes is not None else MIN_SCORE)
     docs = retriever.invoke(search_query)
+    ret_ms = (time.perf_counter() - t_ret) * 1000
     hits = [{**d.metadata, "snippet": d.page_content} for d in docs]
 
     if not hits:
@@ -577,6 +761,9 @@ def ask_with_memory(
             "hits": [],
             "visual_note": visual_note,
             "standalone_query": search_query,
+            "guardrail_msg": guard_msg,
+            "structured": None,
+            "metrics": _metrics(ret_ms, msg),
         }
 
     # 5. Mode ekstraktif / tanpa API key
@@ -588,16 +775,21 @@ def ask_with_memory(
             "hits": hits,
             "visual_note": visual_note,
             "standalone_query": search_query,
+            "guardrail_msg": guard_msg,
+            "structured": None,
+            "metrics": _metrics(ret_ms, ext),
         }
 
-    # 6. Bangkitkan jawaban terarah + simpan ringkasan ke memori (tanpa base64)
+    # 6. Bangkitkan jawaban terarah + opsional structured card + simpan ke memori (tanpa base64)
     answer = generate(
         question=q_clean,
         hits=hits,
         model=chat_model,
         chat_history=session_history,
         visual_note=visual_note,
+        technique=technique,
     )
+    structured = extract_structured_summary(q_clean, answer, model=chat_model) if structured_output else None
     user_mem = f"[Observasi Gambar: {visual_note}]\n{q_clean}" if visual_note else q_clean
     _append_turn(user_mem, answer)
 
@@ -606,6 +798,9 @@ def ask_with_memory(
         "hits": hits,
         "visual_note": visual_note,
         "standalone_query": search_query,
+        "guardrail_msg": guard_msg,
+        "structured": structured,
+        "metrics": _metrics(ret_ms, answer),
     }
 
 
