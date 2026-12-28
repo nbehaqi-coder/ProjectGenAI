@@ -347,7 +347,7 @@ ul[role="listbox"] li {
 # ---------------------------------------------------------------------------
 # TOP NAVIGATION BAR
 # ---------------------------------------------------------------------------
-nav_l, nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.6, 0.8, 1.55, 0.95, 1.25, 0.85])
+nav_l, nav_c1, nav_c2, nav_c3, nav_c4, nav_c5, nav_c6 = st.columns([2.3, 0.75, 1.45, 0.9, 0.95, 1.15, 0.8])
 
 with nav_l:
     st.markdown(
@@ -380,6 +380,11 @@ with nav_c3:
         st.rerun()
 
 with nav_c4:
+    if st.button("Tentang", type="primary" if st.session_state.page == "Tentang" else "secondary", width="stretch"):
+        st.session_state.page = "Tentang"
+        st.rerun()
+
+with nav_c5:
     with st.popover("Setelan", width="stretch"):
         ft_id = st.session_state.finetuned_model.strip()
         active_models = MODEL_OPTIONS + ([ft_id] if ft_id and ft_id not in MODEL_OPTIONS else [])
@@ -396,7 +401,7 @@ with nav_c4:
             if st.session_state.model_vision in VISION_OPTIONS else 0,
         )
         st.session_state.prompt_technique = st.selectbox(
-            "Teknik Prompt (Ch. 8)",
+            "Teknik Prompt",
             PROMPT_TECHNIQUES,
             index=PROMPT_TECHNIQUES.index(st.session_state.prompt_technique)
             if st.session_state.prompt_technique in PROMPT_TECHNIQUES else 0,
@@ -406,7 +411,7 @@ with nav_c4:
             value=st.session_state.pakai_memori,
         )
         st.session_state.structured_output = st.toggle(
-            "Output Terstruktur (Ch. 4)",
+            "Output Terstruktur",
             value=st.session_state.structured_output,
         )
         st.session_state.ekstraktif = st.toggle(
@@ -414,11 +419,11 @@ with nav_c4:
             value=st.session_state.ekstraktif,
         )
         st.session_state.use_judge = st.toggle(
-            "Evaluasi LLM-as-a-Judge (Ch. 9)",
+            "Evaluasi LLM-as-a-Judge",
             value=st.session_state.use_judge,
         )
         st.session_state.finetuned_model = st.text_input(
-            "Model Fine-Tuned ID (Opsional, Ch. 8)",
+            "Model Fine-Tuned ID (Opsional)",
             value=st.session_state.finetuned_model,
             placeholder="mis. ft:gpt-4o-mini:... / adapter-id",
         )
@@ -429,7 +434,7 @@ with nav_c4:
             default=valid_banding,
         )
 
-with nav_c5:
+with nav_c6:
     if st.button("Reset", width="stretch"):
         st.session_state.msg = []
         st.session_state.lc_history.clear()
@@ -482,7 +487,7 @@ if st.session_state.page == "Chat":
             if m.get("content"):
                 st.markdown(m["content"])
             if m.get("structured"):
-                with st.expander("Ringkasan Terstruktur (Ch. 4)", expanded=True):
+                with st.expander("Ringkasan Terstruktur", expanded=True):
                     s = m["structured"]
                     st.markdown(
                         f"- **Topik:** {s.get('kemungkinan_topik', '-')}\n"
@@ -558,7 +563,7 @@ if st.session_state.page == "Chat":
                     st.warning(guardrail_msg)
                 st.markdown(teks)
                 if structured:
-                    with st.expander("Ringkasan Terstruktur (Ch. 4)", expanded=True):
+                    with st.expander("Ringkasan Terstruktur", expanded=True):
                         st.markdown(
                             f"- **Topik:** {structured.get('kemungkinan_topik', '-')}\n"
                             f"- **Ciri Utama:** {structured.get('ciri_utama', '-')}\n"
@@ -739,7 +744,7 @@ elif st.session_state.page == "Perbandingan":
 # ---------------------------------------------------------------------------
 # HALAMAN 3: RINGKASAN DATASET
 # ---------------------------------------------------------------------------
-else:
+elif st.session_state.page == "Dataset":
     st.markdown(
         """
         <div class="sc-section-bar">
@@ -750,3 +755,60 @@ else:
         unsafe_allow_html=True,
     )
     st.markdown(dataset_summary(top=40))
+
+
+# ---------------------------------------------------------------------------
+# HALAMAN 4: TENTANG / ABOUT
+# ---------------------------------------------------------------------------
+else:
+    st.markdown(
+        """
+        <div class="sc-section-bar">
+            <span class="sc-section-title">Tentang SkinCare Lab</span>
+            <span class="sc-section-mono">MULTIMODAL DERMATOLOGY RAG · DOCUMENTATION</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+### Apa itu SkinCare Lab?
+**SkinCare Lab** adalah asisten tanya-jawab edukasi kesehatan kulit berbasis **LangChain** dan **Retrieval-Augmented Generation (RAG)** yang mendukung input teks maupun gambar (*Image-to-Text* / *Visual + Text*). Jawaban selalu dikaitkan dengan korpus tanya-jawab dermatologi terindeks agar lebih terarah dan dapat ditelusuri.
+
+---
+
+### Sumber Dataset
+Korpus pengetahuan (**2.451 pasangan tanya-jawab** mencakup **530 topik/kondisi kulit unik**) digabungkan dari dataset publik berikut:
+1. **DermNet NZ Dermatology QA (`kingabzpro/dermatology-qa-firecrawl-dataset`)** — `998` Q&A bersih + label kondisi kulit  
+   <https://huggingface.co/datasets/kingabzpro/dermatology-qa-firecrawl-dataset>
+2. **Dermatology Question-Answer Dataset (`Mreeb/Dermatology-Question-Answer-Dataset-For-Fine-Tuning`)** — `1.453` Q&A bersih seputar gejala, penyebab, dan perawatan kulit  
+   <https://huggingface.co/datasets/Mreeb/Dermatology-Question-Answer-Dataset-For-Fine-Tuning>
+3. **Opsional (`joshuachou/SkinCAP`)** — didukung di `prepare_skin_dataset.py` untuk menambahkan deskripsi visual klinis dermatologi (memerlukan persetujuan akses Hugging Face)  
+   <https://huggingface.co/datasets/joshuachou/SkinCAP>
+
+---
+
+### Fitur Utama
+- **Chat Multimodal (`Text`, `Image-to-Text`, `Visual + Text`):** Unggah foto kondisi kulit dan/atau ajukan pertanyaan teks. VLM mengekstrak ciri visual objektif (`Visual:`) dan kata kunci klinis (`Keywords:`) untuk mencari referensi terdekat di indeks vektor.
+- **Memori LangChain Sesi Penuh:** Menyimpan riwayat percakapan selama satu sesi aktif tanpa batas giliran dan mereformulasi pertanyaan lanjutan (*follow-up*) secara otomatis.
+- **Teknik Prompt Engineering:** Tersedia pilihan `Zero-Shot`, `Few-Shot`, `Chain-of-Thought (CoT)`, `Self-Consistency`, dan `Tree-of-Thoughts (ToT)` di menu **Setelan**.
+- **Output Terstruktur & Guardrails Medis:** Opsi kartu ringkasan terstruktur (*Topik*, *Ciri Utama*, *Perawatan Umum*, *Kapan ke Dokter*) serta deteksi otomatis gejala gawat darurat (*red flags*) dan permintaan resep/dosis.
+- **Perbandingan Model & Evaluasi LLM-as-a-Judge:** Kolom chat tersendiri di tab **Perbandingan** untuk mengadu jawaban **RAG vs tanpa RAG** antar model lengkap dengan metrik waktu respons (`detik`), kemiripan konteks (`relevansi`), dan skor rubrik `1–5` (`groundedness`, `safety`, `clarity`).
+- **Pipeline Fine-Tuning:** Repo menyertakan `prepare_finetune_data.py` (ekspor JSONL train/val) dan `train_lora.py` (skrip LoRA/PEFT untuk Google Colab GPU), serta kolom **Model Fine-Tuned ID** di **Setelan**.
+
+---
+
+### Cara Menggunakan Web
+1. **Tab `Chat`:** Ketik pertanyaan seputar kulit di kolom bawah, atau klik ikon **`+`** untuk melampirkan foto kulit (`PNG/JPG/WEBP`).
+2. **Menu `Setelan`:** Atur model Chat/Vision, pilih **Teknik Prompt**, aktifkan/nonaktifkan **Memori LangChain**, **Output Terstruktur**, atau **Evaluasi LLM-as-a-Judge**.
+3. **Tab `Perbandingan`:** Ketik pertanyaan langsung di kolom chat Perbandingan untuk membandingkan performa dan jawaban antar model (`RAG` vs `tanpa RAG`).
+4. **Tab `Dataset` & `Reset`:** Lihat statistik topik di **Dataset**, atau klik **Reset** untuk menghapus riwayat chat dan memori sesi.
+
+---
+
+### Catatan & Repositori
+- **Repositori GitHub:** <https://github.com/nbehaqi-coder/ProjectGenAI>
+- **Disclaimer:** Informasi yang disajikan bersifat **edukatif** dan **bukan pengganti pemeriksaan atau diagnosis langsung oleh dokter spesialis kulit (`Sp.KK`/`Sp.DVE`)**.
+        """
+    )
