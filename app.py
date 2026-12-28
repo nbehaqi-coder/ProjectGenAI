@@ -61,8 +61,6 @@ if "structured_output" not in st.session_state:
     st.session_state.structured_output = False
 if "use_judge" not in st.session_state:
     st.session_state.use_judge = False
-if "finetuned_model" not in st.session_state:
-    st.session_state.finetuned_model = ""
 if "model_banding" not in st.session_state:
     st.session_state.model_banding = MODEL_OPTIONS[:3]
 else:
@@ -386,13 +384,11 @@ with nav_c4:
 
 with nav_c5:
     with st.popover("Setelan", width="stretch"):
-        ft_id = st.session_state.finetuned_model.strip()
-        active_models = MODEL_OPTIONS + ([ft_id] if ft_id and ft_id not in MODEL_OPTIONS else [])
         st.session_state.model_chat = st.selectbox(
             "Model Chat (Text)",
-            active_models,
-            index=active_models.index(st.session_state.model_chat)
-            if st.session_state.model_chat in active_models else 0,
+            MODEL_OPTIONS,
+            index=MODEL_OPTIONS.index(st.session_state.model_chat)
+            if st.session_state.model_chat in MODEL_OPTIONS else 0,
         )
         st.session_state.model_vision = st.selectbox(
             "Model Vision (Image-to-Text)",
@@ -422,15 +418,10 @@ with nav_c5:
             "Evaluasi LLM-as-a-Judge",
             value=st.session_state.use_judge,
         )
-        st.session_state.finetuned_model = st.text_input(
-            "Model Fine-Tuned ID (Opsional)",
-            value=st.session_state.finetuned_model,
-            placeholder="mis. ft:gpt-4o-mini:... / adapter-id",
-        )
-        valid_banding = [m for m in st.session_state.model_banding if m in active_models] or active_models[:3]
+        valid_banding = [m for m in st.session_state.model_banding if m in MODEL_OPTIONS] or MODEL_OPTIONS[:3]
         st.session_state.model_banding = st.multiselect(
             "Model di halaman Perbandingan",
-            active_models,
+            MODEL_OPTIONS,
             default=valid_banding,
         )
 
@@ -795,7 +786,6 @@ Korpus pengetahuan (**2.451 pasangan tanya-jawab** mencakup **530 topik/kondisi 
 - **Teknik Prompt Engineering:** Tersedia pilihan `Zero-Shot`, `Few-Shot`, `Chain-of-Thought (CoT)`, `Self-Consistency`, dan `Tree-of-Thoughts (ToT)` di menu **Setelan**.
 - **Output Terstruktur & Guardrails Medis:** Opsi kartu ringkasan terstruktur (*Topik*, *Ciri Utama*, *Perawatan Umum*, *Kapan ke Dokter*) serta deteksi otomatis gejala gawat darurat (*red flags*) dan permintaan resep/dosis.
 - **Perbandingan Model & Evaluasi LLM-as-a-Judge:** Kolom chat tersendiri di tab **Perbandingan** untuk mengadu jawaban **RAG vs tanpa RAG** antar model lengkap dengan metrik waktu respons (`detik`), kemiripan konteks (`relevansi`), dan skor rubrik `1–5` (`groundedness`, `safety`, `clarity`).
-- **Pipeline Fine-Tuning:** Repo menyertakan `prepare_finetune_data.py` (ekspor JSONL train/val) dan `train_lora.py` (skrip LoRA/PEFT untuk Google Colab GPU), serta kolom **Model Fine-Tuned ID** di **Setelan**.
 
 ---
 
