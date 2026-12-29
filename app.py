@@ -954,7 +954,6 @@ elif st.session_state.page == "Dataset":
         )
         return grp, meta["num_docs"], df["key"].nunique(), df["source"].nunique()
 
-    @st.cache_data(show_spinner=False)
     def _thumb_b64(slug: str) -> str:
         assets_dir = Path(__file__).resolve().parent / "assets" / "diseases"
         p = assets_dir / f"{slug}.png"
