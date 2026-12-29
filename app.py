@@ -614,8 +614,8 @@ if st.session_state.page == "Chat":
         unsafe_allow_html=True,
     )
 
-    quick_prompt = None
-    if not st.session_state.msg:
+    quick_prompt = st.session_state.pop("pending_chat_prompt", None)
+    if not st.session_state.msg and not quick_prompt:
         st.markdown(
             """
             <div class="sc-welcome-card">
@@ -1025,22 +1025,23 @@ elif st.session_state.page == "Dataset":
                 slug = item.key.replace(" ", "_")
                 b64 = _thumb_b64(slug)
                 src_short = "DermNet NZ" if "DermNet" in item.source else "Dermatology-QA"
-                desc_clean = html.escape(item.sample[:115].rstrip() + ("..." if len(item.sample) > 115 else ""))
                 title_clean = html.escape(item.name)
                 with col:
                     st.markdown(
                         f"""
-                        <div class="sc-ds-card">
+                        <div class="sc-ds-card" style="margin-bottom: 0.4rem;">
                             <div class="sc-ds-img-wrap">
                                 <img src="data:image/png;base64,{b64}" alt="{title_clean}" />
                                 <span class="sc-ds-badge">{item.count} Q&amp;A &bull; {src_short}</span>
                             </div>
-                            <div class="sc-ds-title">{title_clean}</div>
-                            <p class="sc-ds-sub">{desc_clean}</p>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
+                    if st.button(f"{item.name}", key=f"ds_ask_{slug}", width="stretch"):
+                        st.session_state.pending_chat_prompt = f"Jelaskan apa itu {item.name}, gejala utamanya, dan cara perawatannya?"
+                        st.session_state.page = "Chat"
+                        st.rerun()
 
 
 # ---------------------------------------------------------------------------
