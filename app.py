@@ -1,5 +1,8 @@
+import base64
+import html
 import os
 import time
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -411,6 +414,86 @@ ul[role="listbox"] li {
 }
 .sc-cmp-card.norag .sc-cmp-head {
     color: #475569 !important;
+}
+
+/* Dataset Visual Cards (matching gallery mockup) */
+.sc-stat-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 0.9rem 1.15rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    margin-bottom: 0.9rem;
+}
+.sc-stat-val {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #2563EB !important;
+    line-height: 1.2;
+}
+.sc-stat-lbl {
+    font-size: 0.78rem;
+    color: #64748B !important;
+    margin-top: 2px;
+}
+.sc-ds-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 0.85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    margin-bottom: 1rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.sc-ds-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.09);
+}
+.sc-ds-img-wrap {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: #F1F5F9;
+}
+.sc-ds-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.sc-ds-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #1E40AF !important;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.73rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+.sc-ds-title {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0F172A !important;
+    margin: 0.75rem 0 0.25rem 0;
+    line-height: 1.25;
+}
+.sc-ds-sub {
+    font-size: 0.82rem;
+    color: #64748B !important;
+    line-height: 1.42;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.3rem;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -836,19 +919,128 @@ elif st.session_state.page == "Perbandingan":
 
 
 # ---------------------------------------------------------------------------
-# HALAMAN 3: RINGKASAN DATASET
+# HALAMAN 3: RINGKASAN DATASET (CARD GALLERY)
 # ---------------------------------------------------------------------------
 elif st.session_state.page == "Dataset":
     st.markdown(
         """
         <div class="sc-section-bar">
             <span class="sc-section-title">Inventaris Dataset Penyakit Kulit</span>
-            <span class="sc-section-mono">INDEXED CORPUS SUMMARY</span>
+            <span class="sc-pills-right">
+                <span class="sc-pill sc-pill-model">INDEXED CORPUS GALLERY</span>
+            </span>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.markdown(dataset_summary(top=40))
+
+    @st.cache_data(show_spinner=False)
+    def _load_disease_cards():
+        _, docs, meta = rag._load()
+        df = pd.DataFrame(docs)
+        df["norm_topic"] = df["focus_area"].fillna("").astype(str).str.strip()
+        df["key"] = df["norm_topic"].str.lower()
+        filtered = df[(df["key"] != "") & (~df["key"].isin(["dermatology", "options"]))]
+        grp = (
+            filtered.groupby("key")
+            .agg(
+                name=("norm_topic", lambda s: s.value_counts().index[0]),
+                count=("question", "count"),
+                source=("source", lambda s: s.value_counts().index[0]),
+                sample=("snippet", "first"),
+            )
+            .sort_values("count", ascending=False)
+            .reset_index()
+        )
+        return grp, meta["num_docs"], df["key"].nunique(), df["source"].nunique()
+
+    @st.cache_data(show_spinner=False)
+    def _thumb_b64(slug: str) -> str:
+        assets_dir = Path(__file__).resolve().parent / "assets" / "diseases"
+        p = assets_dir / f"{slug}.png"
+        if not p.exists():
+            p = assets_dir / "generic.png"
+        return base64.b64encode(p.read_bytes()).decode("ascii")
+
+    grp, total_docs, total_topics, total_sources = _load_disease_cards()
+
+    s1, s2, s3 = st.columns(3)
+    with s1:
+        st.markdown(
+            f'<div class="sc-stat-card"><div class="sc-stat-val">{total_docs:,}</div>'
+            '<div class="sc-stat-lbl">Pasangan Tanya-Jawab Terindeks</div></div>',
+            unsafe_allow_html=True,
+        )
+    with s2:
+        st.markdown(
+            f'<div class="sc-stat-card"><div class="sc-stat-val">{total_topics:,}</div>'
+            '<div class="sc-stat-lbl">Topik / Kondisi Kulit Unik</div></div>',
+            unsafe_allow_html=True,
+        )
+    with s3:
+        st.markdown(
+            f'<div class="sc-stat-card"><div class="sc-stat-val">{total_sources}</div>'
+            '<div class="sc-stat-lbl">Sumber Kurasi (DermNet NZ &amp; Mreeb)</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    if "ds_page" not in st.session_state:
+        st.session_state.ds_page = 0
+
+    f_col, p_prev, p_info, p_next = st.columns([3.5, 0.55, 0.9, 0.55], vertical_alignment="center")
+    with f_col:
+        cari = st.text_input("Cari topik penyakit kulit", placeholder="Cari kondisi kulit (mis. rosacea, acne, eczema, melanoma)...", label_visibility="collapsed")
+
+    if cari.strip():
+        view = grp[grp["name"].str.contains(cari.strip(), case=False, na=False)].reset_index(drop=True)
+        st.session_state.ds_page = 0
+    else:
+        view = grp
+
+    per_page = 9
+    max_page = max(0, (len(view) - 1) // per_page)
+    st.session_state.ds_page = min(st.session_state.ds_page, max_page)
+
+    with p_prev:
+        if st.button("‹", key="ds_prev", width="stretch", disabled=st.session_state.ds_page <= 0):
+            st.session_state.ds_page -= 1
+            st.rerun()
+    with p_info:
+        st.caption(f"Hal {st.session_state.ds_page + 1}/{max_page + 1}")
+    with p_next:
+        if st.button("›", key="ds_next", width="stretch", disabled=st.session_state.ds_page >= max_page):
+            st.session_state.ds_page += 1
+            st.rerun()
+
+    start = st.session_state.ds_page * per_page
+    slice_df = view.iloc[start:start + per_page]
+
+    if slice_df.empty:
+        st.info("Tidak ada topik yang cocok dengan pencarian Anda.")
+    else:
+        rows_list = list(slice_df.itertuples(index=False))
+        for i in range(0, len(rows_list), 3):
+            cols = st.columns(3)
+            for col, item in zip(cols, rows_list[i:i + 3]):
+                slug = item.key.replace(" ", "_")
+                b64 = _thumb_b64(slug)
+                src_short = "DermNet NZ" if "DermNet" in item.source else "Dermatology-QA"
+                desc_clean = html.escape(item.sample[:115].rstrip() + ("..." if len(item.sample) > 115 else ""))
+                title_clean = html.escape(item.name)
+                with col:
+                    st.markdown(
+                        f"""
+                        <div class="sc-ds-card">
+                            <div class="sc-ds-img-wrap">
+                                <img src="data:image/png;base64,{b64}" alt="{title_clean}" />
+                                <span class="sc-ds-badge">{item.count} Q&amp;A &bull; {src_short}</span>
+                            </div>
+                            <div class="sc-ds-title">{title_clean}</div>
+                            <p class="sc-ds-sub">{desc_clean}</p>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
 
 
 # ---------------------------------------------------------------------------
