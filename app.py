@@ -70,21 +70,20 @@ else:
 
 
 # ---------------------------------------------------------------------------
-# SWISS EDITORIAL CSS (LIGHT THEME LOCKED + HIGH CONTRAST)
+# MODERN SAAS MEDICAL UI CSS (LIGHT THEME LOCKED + HIGH CONTRAST)
 # ---------------------------------------------------------------------------
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
 
 :root {
-    --blue: #0022FF;
-    --bg: #FFFFFF;
-    --stone: #EDEBE4;
-    --mint: #C5FFBE;
-    --blush: #FFD5D5;
+    --blue: #2563EB;
+    --blue-dark: #1D4ED8;
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
     --ink: #0F172A;
-    --muted: #475569;
-    --line: #CBD4FF;
+    --muted: #64748B;
+    --border: #E2E8F0;
     color-scheme: light !important;
 }
 
@@ -105,22 +104,22 @@ html, body,
 [data-testid="stBottom"],
 [data-testid="stBottom"] > div,
 [data-testid="stBottomBlockContainer"] {
-    background-color: #FFFFFF !important;
+    background-color: #F8FAFC !important;
     color: #0F172A !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
 .block-container {
-    max-width: 1120px !important;
-    padding-top: 1.25rem !important;
+    max-width: 1020px !important;
+    padding-top: 1.1rem !important;
     padding-bottom: 6.5rem !important;
 }
 
-/* Pastikan teks markdown & widget selalu kontras di atas latar putih */
+/* Pastikan teks markdown & widget selalu kontras */
 [data-testid="stMarkdownContainer"],
 [data-testid="stMarkdownContainer"] p,
 [data-testid="stMarkdownContainer"] li,
-[data-testid="stMarkdownContainer"] span:not(.sc-brand-title):not(.sc-section-title):not(.sc-empty-tag):not(.sc-section-mono),
+[data-testid="stMarkdownContainer"] span:not(.sc-brand-title):not(.sc-section-title):not(.sc-pill):not(.sc-tag),
 label,
 [data-testid="stWidgetLabel"] p {
     color: #0F172A !important;
@@ -130,44 +129,59 @@ label,
 div.stButton > button,
 div[data-testid="stPopover"] > button {
     white-space: nowrap !important;
+    border-radius: 10px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 500 !important;
+    font-size: 0.88rem !important;
+    transition: all 0.15s ease !important;
 }
 
-div.stButton > button[kind="secondary"],
-div[data-testid="stPopover"] > button {
-    border-radius: 0px !important;
-    font-family: 'Space Grotesk', sans-serif !important;
-    font-weight: 600 !important;
-    font-size: 0.88rem !important;
+div.stButton > button[kind="secondary"] {
     border: 1px solid transparent !important;
-    background-color: #FFFFFF !important;
-    color: #0022FF !important;
-    padding: 0.38rem 0.55rem !important;
+    background-color: transparent !important;
+    color: #475569 !important;
+    padding: 0.42rem 0.8rem !important;
     box-shadow: none !important;
 }
 
-div.stButton > button[kind="secondary"] p,
-div[data-testid="stPopover"] > button p,
-div[data-testid="stPopover"] > button svg {
-    color: #0022FF !important;
-    fill: #0022FF !important;
+div.stButton > button[kind="secondary"] p {
+    color: #475569 !important;
 }
 
-div.stButton > button[kind="secondary"]:hover,
+div.stButton > button[kind="secondary"]:hover {
+    background-color: #EFF6FF !important;
+    color: #2563EB !important;
+}
+
+div.stButton > button[kind="secondary"]:hover p {
+    color: #2563EB !important;
+}
+
+div[data-testid="stPopover"] > button {
+    border: 1px solid #E2E8F0 !important;
+    background-color: #FFFFFF !important;
+    color: #334155 !important;
+    padding: 0.42rem 0.8rem !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+div[data-testid="stPopover"] > button p,
+div[data-testid="stPopover"] > button svg {
+    color: #334155 !important;
+    fill: #334155 !important;
+}
+
 div[data-testid="stPopover"] > button:hover {
-    border-color: #0022FF !important;
-    background-color: #F4F6FF !important;
+    border-color: #CBD5E1 !important;
+    background-color: #F8FAFC !important;
 }
 
 div.stButton > button[kind="primary"] {
-    border-radius: 0px !important;
-    font-family: 'Space Grotesk', sans-serif !important;
-    font-weight: 600 !important;
-    font-size: 0.9rem !important;
-    border: 1px solid #0022FF !important;
-    background-color: #0022FF !important;
+    border: 1px solid #2563EB !important;
+    background-color: #2563EB !important;
     color: #FFFFFF !important;
-    padding: 0.38rem 0.7rem !important;
-    box-shadow: none !important;
+    padding: 0.42rem 0.9rem !important;
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25) !important;
 }
 
 div.stButton > button[kind="primary"] p,
@@ -176,7 +190,34 @@ div.stButton > button[kind="primary"] span {
 }
 
 div.stButton > button[kind="primary"]:hover {
-    background-color: #0018B8 !important;
+    background-color: #1D4ED8 !important;
+}
+
+/* Quick-action suggestion card buttons */
+.sc-quick-wrap div.stButton > button[kind="secondary"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 12px !important;
+    padding: 0.9rem 1rem !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+    white-space: normal !important;
+    height: auto !important;
+    min-height: 82px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+.sc-quick-wrap div.stButton > button[kind="secondary"]:hover {
+    border-color: #93C5FD !important;
+    background-color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08) !important;
+}
+
+.sc-quick-wrap div.stButton > button[kind="secondary"] p {
+    color: #0F172A !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    text-align: left !important;
 }
 
 /* Popover panel & dropdown kontras terang */
@@ -188,70 +229,75 @@ ul[role="listbox"],
 ul[role="listbox"] li {
     background-color: #FFFFFF !important;
     color: #0F172A !important;
-    border-radius: 0px !important;
+    border-radius: 10px !important;
 }
 
-/* Chat input: paksa seluruh lapisan dalam putih + teks hitam tegas */
+/* Chat input: floating white pill */
 [data-testid="stChatInput"] {
-    border-radius: 0px !important;
-    border: 1.5px solid #0022FF !important;
+    border-radius: 16px !important;
+    border: 1px solid #E2E8F0 !important;
     background-color: #FFFFFF !important;
-    box-shadow: 4px 4px 0px #EDEBE4 !important;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.07) !important;
+    padding: 0.25rem 0.4rem !important;
 }
 
 [data-testid="stChatInput"] > div,
 [data-testid="stChatInput"] [data-baseweb="textarea"],
 [data-testid="stChatInput"] [data-baseweb="base-input"] {
     background-color: #FFFFFF !important;
-    border-radius: 0px !important;
+    border-radius: 14px !important;
     color: #0F172A !important;
 }
 
 [data-testid="stChatInput"] textarea {
     background-color: #FFFFFF !important;
     color: #0F172A !important;
-    caret-color: #0022FF !important;
+    caret-color: #2563EB !important;
     font-family: 'Inter', sans-serif !important;
     -webkit-text-fill-color: #0F172A !important;
 }
 
 [data-testid="stChatInput"] textarea::placeholder {
-    color: #64748B !important;
-    -webkit-text-fill-color: #64748B !important;
+    color: #94A3B8 !important;
+    -webkit-text-fill-color: #94A3B8 !important;
     opacity: 1 !important;
 }
 
-[data-testid="stChatInput"] button,
-[data-testid="stChatInputSubmitButton"],
-[data-testid="stChatInput"] svg {
-    background-color: transparent !important;
-    color: #0022FF !important;
-    fill: #0022FF !important;
+[data-testid="stChatInputSubmitButton"] {
+    background-color: #2563EB !important;
+    border-radius: 9999px !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stChatInputSubmitButton"] svg {
+    fill: #FFFFFF !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stChatInput"] button:not([data-testid="stChatInputSubmitButton"]) svg {
+    color: #64748B !important;
+    fill: #64748B !important;
 }
 
 /* Chat messages */
 [data-testid="stChatMessage"] {
-    border-radius: 0px !important;
+    border-radius: 14px !important;
     background-color: #FFFFFF !important;
     border: 1px solid #E2E8F0 !important;
-    padding: 1rem 1.2rem !important;
+    padding: 1rem 1.25rem !important;
     margin-bottom: 0.75rem !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
 }
 
 [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
-    background-color: #F7F8FF !important;
-    border-left: 3px solid #0022FF !important;
-}
-
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
-    background-color: #FFFFFF !important;
-    border-left: 3px solid #0F172A !important;
+    background-color: #EFF6FF !important;
+    border-color: #DBEAFE !important;
 }
 
 [data-testid="stExpander"],
 [data-testid="stDataFrame"] {
-    border-radius: 0px !important;
-    border-color: #CBD4FF !important;
+    border-radius: 12px !important;
+    border-color: #E2E8F0 !important;
     background-color: #FFFFFF !important;
 }
 
@@ -263,76 +309,104 @@ ul[role="listbox"] li {
     padding: 4px 0;
 }
 .sc-brand-title {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 700;
     font-size: 1.08rem;
-    color: #0022FF !important;
+    color: #0F172A !important;
     letter-spacing: -0.02em;
 }
 .sc-nav-rule {
-    border-bottom: 1px solid #CBD4FF;
-    margin: 0.35rem 0 1rem 0;
+    border-bottom: 1px solid #E2E8F0;
+    margin: 0.45rem 0 1.25rem 0;
 }
 .sc-section-bar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
-    border-top: 1.5px solid #0022FF;
-    border-bottom: 1px solid #E2E8F0;
-    padding: 0.6rem 0;
+    gap: 10px;
     margin-bottom: 1rem;
 }
 .sc-section-title {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 700;
     font-size: 1.02rem;
-    color: #0022FF !important;
-}
-.sc-section-mono {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 0.74rem;
-    color: #475569 !important;
-}
-.sc-empty-box {
-    border: 1px solid #CBD4FF;
-    border-left: 3px solid #0022FF;
-    background: #F7F8FF;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1rem;
     color: #0F172A !important;
 }
-.sc-empty-tag {
-    display: inline-block;
+.sc-pills-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.sc-pill {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 0.72rem;
-    padding: 2px 7px;
-    border: 1px solid #0022FF;
-    color: #0022FF !important;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 9999px;
+}
+.sc-pill-model {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #2563EB !important;
+}
+.sc-pill-mem-on {
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #059669 !important;
+}
+.sc-pill-mem-off {
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    color: #64748B !important;
+}
+.sc-welcome-card {
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
     background: #FFFFFF;
+    padding: 1.35rem 1.5rem;
+    margin-bottom: 0.9rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.sc-welcome-text {
+    font-size: 0.95rem;
+    color: #334155 !important;
+    margin: 0.65rem 0 0.85rem 0;
+}
+.sc-tag {
+    display: inline-block;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 4px 11px;
+    border-radius: 9999px;
     margin-right: 6px;
-    margin-top: 6px;
+    margin-top: 4px;
 }
-.sc-empty-tag.blush {
-    background: #FFD5D5;
-}
+.sc-tag-indigo { background: #EEF2FF; color: #4F46E5 !important; }
+.sc-tag-cyan   { background: #ECFEFF; color: #0891B2 !important; }
+.sc-tag-purple { background: #FAF5FF; color: #9333EA !important; }
+.sc-tag-blue   { background: #EFF6FF; color: #2563EB !important; }
+
 .sc-cmp-card {
-    border: 1px solid #CBD4FF;
-    border-top: 3px solid #0022FF;
+    border: 1px solid #BFDBFE;
+    border-top: 3px solid #2563EB;
+    border-radius: 12px;
     padding: 0.75rem 1rem;
     background: #FFFFFF;
     margin-bottom: 0.5rem;
 }
 .sc-cmp-card.norag {
+    border-color: #E2E8F0;
     border-top-color: #94A3B8;
     background: #F8FAFC;
 }
 .sc-cmp-head {
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 600;
-    color: #0022FF !important;
+    color: #2563EB !important;
     text-transform: uppercase;
 }
 .sc-cmp-card.norag .sc-cmp-head {
@@ -345,16 +419,16 @@ ul[role="listbox"] li {
 # ---------------------------------------------------------------------------
 # TOP NAVIGATION BAR
 # ---------------------------------------------------------------------------
-nav_l, nav_c1, nav_c2, nav_c3, nav_c4, nav_c5, nav_c6 = st.columns([2.3, 0.75, 1.45, 0.9, 0.95, 1.15, 0.8])
+nav_l, nav_c1, nav_c2, nav_c3, nav_c4, nav_c5, nav_c6 = st.columns([2.1, 0.75, 1.35, 0.9, 0.9, 1.15, 0.85])
 
 with nav_l:
     st.markdown(
         """
         <div class="sc-brand">
-            <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
-                <path d="M2 2H23L30 9V30H2V2Z" stroke="#0022FF" stroke-width="1.6" fill="#FFFFFF"/>
-                <path d="M23 2V9H30" stroke="#0022FF" stroke-width="1.4"/>
-                <text x="6.5" y="20" fill="#0022FF" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">SC</text>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6"/>
+                <path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 20.5h10.6a2 2 0 0 0 1.7-3L14 9V3"/>
+                <path d="M7.5 15.5h9"/>
             </svg>
             <span class="sc-brand-title">SkinCare Lab</span>
         </div>
@@ -442,32 +516,57 @@ if not rag.os.getenv("OPENAI_API_KEY"):
 # HALAMAN 1: CHAT MULTIMODAL + MEMORI LANGCHAIN TANPA BATAS GILIRAN
 # ---------------------------------------------------------------------------
 if st.session_state.page == "Chat":
+    mem_cls = "sc-pill sc-pill-mem-on" if st.session_state.pakai_memori else "sc-pill sc-pill-mem-off"
     mem_lbl = f"MEMORY ON ({len(st.session_state.lc_history) // 2} turns)" if st.session_state.pakai_memori else "MEMORY OFF"
     st.markdown(
         f"""
         <div class="sc-section-bar">
-            <span class="sc-section-title">Chat Multimodal · Text &amp; Vision RAG</span>
-            <span class="sc-section-mono">{st.session_state.model_chat} · {st.session_state.model_vision} · {mem_lbl}</span>
+            <span class="sc-section-title">Chat Multimodal &bull; Text &amp; Vision RAG</span>
+            <div class="sc-pills-right">
+                <span class="sc-pill sc-pill-model">{st.session_state.model_chat}</span>
+                <span class="{mem_cls}">{mem_lbl}</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
+    quick_prompt = None
     if not st.session_state.msg:
         st.markdown(
             """
-            <div class="sc-empty-box">
-                Tanyakan keluhan atau kondisi kulit, atau unggah foto kulit langsung di kolom chat di bawah.
+            <div class="sc-welcome-card">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="7" width="16" height="12" rx="3"/>
+                    <path d="M12 3v4"/>
+                    <circle cx="9" cy="13" r="1"/>
+                    <circle cx="15" cy="13" r="1"/>
+                </svg>
+                <p class="sc-welcome-text">
+                    Tanyakan keluhan atau kondisi kulit, atau unggah foto kulit langsung di kolom chat di bawah.
+                </p>
                 <div>
-                    <span class="sc-empty-tag">Text-to-Text</span>
-                    <span class="sc-empty-tag">Image-to-Text</span>
-                    <span class="sc-empty-tag">Visual + Text</span>
-                    <span class="sc-empty-tag blush">LangChain Session Memory</span>
+                    <span class="sc-tag sc-tag-indigo">Text-to-Text</span>
+                    <span class="sc-tag sc-tag-cyan">Image-to-Text</span>
+                    <span class="sc-tag sc-tag-purple">Visual + Text</span>
+                    <span class="sc-tag sc-tag-blue">LangChain Session Memory</span>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+        st.markdown('<div class="sc-quick-wrap">', unsafe_allow_html=True)
+        qc1, qc2, qc3 = st.columns(3)
+        with qc1:
+            if st.button("✨ Analisis Kondisi Kulit\n\nAnalisis keluhan jerawat atau kemerahan...", key="qp_acne", width="stretch"):
+                quick_prompt = "Apa penyebab jerawat dan bagaimana cara merawatnya?"
+        with qc2:
+            if st.button("🖼️ Periksa Gejala Ruam\n\nPelajari ciri eksim, psoriasis, atau ruam...", key="qp_rash", width="stretch"):
+                quick_prompt = "Apa perbedaan gejala eksim dan psoriasis serta cara menanganinya?"
+        with qc3:
+            if st.button("🧴 Rekomendasi Rutinitas\n\nSaran skincare untuk tipe kulit sensitif...", key="qp_routine", width="stretch"):
+                quick_prompt = "Bagaimana rekomendasi rutinitas perawatan untuk kulit sensitif?"
+        st.markdown('</div>', unsafe_allow_html=True)
 
     for m in st.session_state.msg:
         with st.chat_message(m["role"]):
@@ -505,10 +604,14 @@ if st.session_state.page == "Chat":
         key="chat_main_input",
     )
 
-    if prompt_val:
-        user_text = (prompt_val.text or "").strip() if hasattr(prompt_val, "text") else str(prompt_val).strip()
-        files = getattr(prompt_val, "files", None) or []
-        img_bytes = files[0].getvalue() if files else None
+    if prompt_val or quick_prompt:
+        if quick_prompt:
+            user_text = quick_prompt
+            img_bytes = None
+        else:
+            user_text = (prompt_val.text or "").strip() if hasattr(prompt_val, "text") else str(prompt_val).strip()
+            files = getattr(prompt_val, "files", None) or []
+            img_bytes = files[0].getvalue() if files else None
 
         if user_text or img_bytes is not None:
             with st.chat_message("user"):
