@@ -131,7 +131,6 @@ label,
 /* Topbar buttons & popover */
 div.stButton > button,
 div[data-testid="stPopover"] > button {
-    white-space: nowrap !important;
     border-radius: 10px !important;
     font-family: 'Inter', sans-serif !important;
     font-weight: 500 !important;
@@ -140,15 +139,21 @@ div[data-testid="stPopover"] > button {
 }
 
 div.stButton > button[kind="secondary"] {
-    border: 1px solid transparent !important;
-    background-color: transparent !important;
-    color: #475569 !important;
-    padding: 0.42rem 0.8rem !important;
-    box-shadow: none !important;
+    border: 1px solid #E2E8F0 !important;
+    background-color: #FFFFFF !important;
+    color: #334155 !important;
+    padding: 0.55rem 0.85rem !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    height: auto !important;
+    white-space: normal !important;
 }
 
 div.stButton > button[kind="secondary"] p {
-    color: #475569 !important;
+    color: #334155 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    line-height: 1.4 !important;
 }
 
 div.stButton > button[kind="secondary"]:hover {
@@ -638,18 +643,19 @@ if st.session_state.page == "Chat":
             """,
             unsafe_allow_html=True,
         )
-        st.markdown('<div class="sc-quick-wrap">', unsafe_allow_html=True)
         qc1, qc2, qc3 = st.columns(3)
+        q1 = "Apa penyebab jerawat dan kemerahan di wajah?"
+        q2 = "Apa ciri-ciri eksim dan psoriasis serta cara menanganinya?"
+        q3 = "Bagaimana rekomendasi rutinitas skincare untuk kulit sensitif?"
         with qc1:
-            if st.button("✨ Analisis Kondisi Kulit\n\nAnalisis keluhan jerawat atau kemerahan...", key="qp_acne", width="stretch"):
-                quick_prompt = "Apa penyebab jerawat dan bagaimana cara merawatnya?"
+            if st.button(f"✨ {q1}", key="qp_acne", width="stretch"):
+                quick_prompt = q1
         with qc2:
-            if st.button("🖼️ Periksa Gejala Ruam\n\nPelajari ciri eksim, psoriasis, atau ruam...", key="qp_rash", width="stretch"):
-                quick_prompt = "Apa perbedaan gejala eksim dan psoriasis serta cara menanganinya?"
+            if st.button(f"🖼️ {q2}", key="qp_rash", width="stretch"):
+                quick_prompt = q2
         with qc3:
-            if st.button("🧴 Rekomendasi Rutinitas\n\nSaran skincare untuk tipe kulit sensitif...", key="qp_routine", width="stretch"):
-                quick_prompt = "Bagaimana rekomendasi rutinitas perawatan untuk kulit sensitif?"
-        st.markdown('</div>', unsafe_allow_html=True)
+            if st.button(f"🧴 {q3}", key="qp_routine", width="stretch"):
+                quick_prompt = q3
 
     for m in st.session_state.msg:
         with st.chat_message(m["role"]):
