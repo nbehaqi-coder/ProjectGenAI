@@ -535,8 +535,8 @@ with nav_c2:
         st.rerun()
 
 with nav_c3:
-    if st.button("Dataset", type="primary" if st.session_state.page == "Dataset" else "secondary", width="stretch"):
-        st.session_state.page = "Dataset"
+    if st.button("Deasease", type="primary" if st.session_state.page == "Deasease" else "secondary", width="stretch"):
+        st.session_state.page = "Deasease"
         st.rerun()
 
 with nav_c4:
@@ -925,13 +925,13 @@ elif st.session_state.page == "Perbandingan":
 
 
 # ---------------------------------------------------------------------------
-# HALAMAN 3: RINGKASAN DATASET (CARD GALLERY)
+# HALAMAN 3: RINGKASAN DEASEASE (CARD GALLERY)
 # ---------------------------------------------------------------------------
-elif st.session_state.page == "Dataset":
+elif st.session_state.page == "Deasease":
     st.markdown(
         """
         <div class="sc-section-bar">
-            <span class="sc-section-title">Inventaris Dataset Penyakit Kulit</span>
+            <span class="sc-section-title">Inventaris Deasease Penyakit Kulit</span>
             <span class="sc-pills-right">
                 <span class="sc-pill sc-pill-model">INDEXED CORPUS GALLERY</span>
             </span>
@@ -963,6 +963,23 @@ elif st.session_state.page == "Dataset":
     def _thumb_b64(slug: str) -> str:
         assets_dir = Path(__file__).resolve().parent / "assets" / "diseases"
         p = assets_dir / f"{slug}.png"
+        if not p.exists():
+            # Cocokkan kata kunci kondisi agar varian penyakit tetap memakai foto klinis relevan
+            for kw, fname in (
+                ("psoriasis", "psoriasis.png"),
+                ("dyshidrotic", "dyshidrotic_eczema.png"),
+                ("atopic", "atopic_dermatitis.png"),
+                ("eczema", "eczema.png"),
+                ("dermatitis", "eczema.png"),
+                ("acne", "acne.png"),
+                ("melanoma", "melanoma.png"),
+                ("rosacea", "rosacea.png"),
+                ("prurigo", "prurigo_nodularis.png"),
+                ("neurodermatitis", "neurodermatitis.png"),
+            ):
+                if kw in slug and (assets_dir / fname).exists():
+                    p = assets_dir / fname
+                    break
         if not p.exists():
             p = assets_dir / "generic.png"
         return base64.b64encode(p.read_bytes()).decode("ascii")
@@ -1070,6 +1087,21 @@ else:
 
 ---
 
+### Fungsi Web
+1. **Edukasi Awal Keluhan Kulit:** Membantu pengguna memahami informasi seputar gejala, penyebab, dan perawatan umum kondisi kulit secara cepat berbasis referensi medis terkurasi.
+2. **Analisis Visual Awal (*Image-to-Text*):** Memungkinkan pengguna mengunggah foto kulit untuk diekstrak ciri visualnya lalu dicocokkan dengan basis pengetahuan dermatologi.
+3. **Eksplorasi Kondisi Kulit (`Deasease`):** Menyediakan galeri visual penyakit kulit yang bisa langsung diklik untuk ditanyakan ke chatbot.
+4. **Benchmarking Model LLM (`Perbandingan`):** Memfasilitasi pengujian objektif antara jawaban model dengan **RAG** vs **tanpa RAG** lengkap dengan metrik relevansi dan *LLM-as-a-Judge*.
+5. **Keamanan Informasi (*Guardrails*):** Mendeteksi gejala darurat (*red flags*) agar pengguna segera diarahkan ke IGD dan membatasi pemberian dosis/resep obat keras.
+
+---
+
+### Anggota Kelompok — Group 6
+- **Nabil Pasyuhada Putra** — NIM: `2521010149`
+- **Naufal Baihaqi Nawawi** — NIM: `2521010150`
+
+---
+
 ### Sumber Dataset
 Korpus pengetahuan (**2.451 pasangan tanya-jawab** mencakup **530 topik/kondisi kulit unik**) digabungkan dari dataset publik berikut:
 1. **DermNet NZ Dermatology QA (`kingabzpro/dermatology-qa-firecrawl-dataset`)** — `998` Q&A bersih + label kondisi kulit  
@@ -1094,7 +1126,7 @@ Korpus pengetahuan (**2.451 pasangan tanya-jawab** mencakup **530 topik/kondisi 
 1. **Tab `Chat`:** Ketik pertanyaan seputar kulit di kolom bawah, atau klik ikon **`+`** untuk melampirkan foto kulit (`PNG/JPG/WEBP`).
 2. **Menu `Setelan`:** Atur model Chat/Vision, pilih **Teknik Prompt**, aktifkan/nonaktifkan **Memori LangChain**, **Output Terstruktur**, atau **Evaluasi LLM-as-a-Judge**.
 3. **Tab `Perbandingan`:** Ketik pertanyaan langsung di kolom chat Perbandingan untuk membandingkan performa dan jawaban antar model (`RAG` vs `tanpa RAG`).
-4. **Tab `Dataset` & `Reset`:** Lihat statistik topik di **Dataset**, atau klik **Reset** untuk menghapus riwayat chat dan memori sesi.
+4. **Tab `Deasease` & `Reset`:** Jelajahi galeri kondisi kulit di **Deasease** (klik nama penyakit untuk langsung bertanya di Chat), atau klik **Reset** untuk menghapus riwayat chat dan memori sesi.
 
 ---
 
