@@ -535,8 +535,8 @@ with nav_c2:
         st.rerun()
 
 with nav_c3:
-    if st.button("Deasease", type="primary" if st.session_state.page == "Deasease" else "secondary", width="stretch"):
-        st.session_state.page = "Deasease"
+    if st.button("Gejala", type="primary" if st.session_state.page == "Gejala" else "secondary", width="stretch"):
+        st.session_state.page = "Gejala"
         st.rerun()
 
 with nav_c4:
@@ -925,13 +925,13 @@ elif st.session_state.page == "Perbandingan":
 
 
 # ---------------------------------------------------------------------------
-# HALAMAN 3: RINGKASAN DEASEASE (CARD GALLERY)
+# HALAMAN 3: RINGKASAN GEJALA PENYAKIT KULIT (CARD GALLERY)
 # ---------------------------------------------------------------------------
-elif st.session_state.page == "Deasease":
+elif st.session_state.page == "Gejala":
     st.markdown(
         """
         <div class="sc-section-bar">
-            <span class="sc-section-title">Inventaris Deasease Penyakit Kulit</span>
+            <span class="sc-section-title">Galeri Gejala &amp; Kondisi Kulit</span>
             <span class="sc-pills-right">
                 <span class="sc-pill sc-pill-model">INDEXED CORPUS GALLERY</span>
             </span>
@@ -1090,7 +1090,7 @@ else:
 ### Fungsi Web
 1. **Edukasi Awal Keluhan Kulit:** Membantu pengguna memahami informasi seputar gejala, penyebab, dan perawatan umum kondisi kulit secara cepat berbasis referensi medis terkurasi.
 2. **Analisis Visual Awal (*Image-to-Text*):** Memungkinkan pengguna mengunggah foto kulit untuk diekstrak ciri visualnya lalu dicocokkan dengan basis pengetahuan dermatologi.
-3. **Eksplorasi Kondisi Kulit (`Deasease`):** Menyediakan galeri visual penyakit kulit yang bisa langsung diklik untuk ditanyakan ke chatbot.
+3. **Eksplorasi Kondisi Kulit (`Gejala`):** Menyediakan galeri visual gejala dan penyakit kulit yang bisa langsung diklik untuk ditanyakan ke chatbot.
 4. **Benchmarking Model LLM (`Perbandingan`):** Memfasilitasi pengujian objektif antara jawaban model dengan **RAG** vs **tanpa RAG** lengkap dengan metrik relevansi dan *LLM-as-a-Judge*.
 5. **Keamanan Informasi (*Guardrails*):** Mendeteksi gejala darurat (*red flags*) agar pengguna segera diarahkan ke IGD dan membatasi pemberian dosis/resep obat keras.
 
@@ -1126,7 +1126,7 @@ Korpus pengetahuan (**2.451 pasangan tanya-jawab** mencakup **530 topik/kondisi 
 1. **Tab `Chat`:** Ketik pertanyaan seputar kulit di kolom bawah, atau klik ikon **`+`** untuk melampirkan foto kulit (`PNG/JPG/WEBP`).
 2. **Menu `Setelan`:** Atur model Chat/Vision, pilih **Teknik Prompt**, aktifkan/nonaktifkan **Memori LangChain**, **Output Terstruktur**, atau **Evaluasi LLM-as-a-Judge**.
 3. **Tab `Perbandingan`:** Ketik pertanyaan langsung di kolom chat Perbandingan untuk membandingkan performa dan jawaban antar model (`RAG` vs `tanpa RAG`).
-4. **Tab `Deasease` & `Reset`:** Jelajahi galeri kondisi kulit di **Deasease** (klik nama penyakit untuk langsung bertanya di Chat), atau klik **Reset** untuk menghapus riwayat chat dan memori sesi.
+4. **Tab `Gejala` & `Reset`:** Jelajahi galeri gejala & kondisi kulit di **Gejala** (klik nama penyakit untuk langsung bertanya di Chat), atau klik **Reset** untuk menghapus riwayat chat dan memori sesi.
 
 ---
 
