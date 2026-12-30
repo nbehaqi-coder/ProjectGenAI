@@ -964,23 +964,6 @@ elif st.session_state.page == "Gejala":
         assets_dir = Path(__file__).resolve().parent / "assets" / "diseases"
         p = assets_dir / f"{slug}.png"
         if not p.exists():
-            # Cocokkan kata kunci kondisi agar varian penyakit tetap memakai foto klinis relevan
-            for kw, fname in (
-                ("psoriasis", "psoriasis.png"),
-                ("dyshidrotic", "dyshidrotic_eczema.png"),
-                ("atopic", "atopic_dermatitis.png"),
-                ("eczema", "eczema.png"),
-                ("dermatitis", "eczema.png"),
-                ("acne", "acne.png"),
-                ("melanoma", "melanoma.png"),
-                ("rosacea", "rosacea.png"),
-                ("prurigo", "prurigo_nodularis.png"),
-                ("neurodermatitis", "neurodermatitis.png"),
-            ):
-                if kw in slug and (assets_dir / fname).exists():
-                    p = assets_dir / fname
-                    break
-        if not p.exists():
             p = assets_dir / "generic.png"
         return base64.b64encode(p.read_bytes()).decode("ascii")
 
