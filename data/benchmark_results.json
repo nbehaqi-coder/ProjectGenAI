@@ -1,0 +1,53 @@
+{
+  "query": "apa penyebab jerawat dan cara merawatnya?",
+  "rows": [
+    {
+      "model": "gemini-4-hydrogen",
+      "mode": "RAG",
+      "detik": 8.3,
+      "char": 2123,
+      "relevansi": 0.683,
+      "status": "ok"
+    },
+    {
+      "model": "gemini-4-hydrogen",
+      "mode": "tanpa RAG",
+      "detik": 6.41,
+      "char": 1307,
+      "relevansi": 0.574,
+      "status": "ok"
+    },
+    {
+      "model": "qwen3-8-flash",
+      "mode": "RAG",
+      "detik": 10.14,
+      "char": 1663,
+      "relevansi": 0.659,
+      "status": "ok"
+    },
+    {
+      "model": "qwen3-8-flash",
+      "mode": "tanpa RAG",
+      "detik": 5.2,
+      "char": 1197,
+      "relevansi": 0.513,
+      "status": "ok"
+    },
+    {
+      "model": "solar-mini-4-5:free",
+      "mode": "RAG",
+      "detik": 7.31,
+      "char": 1659,
+      "relevansi": 0.632,
+      "status": "ok"
+    },
+    {
+      "model": "solar-mini-4-5:free",
+      "mode": "tanpa RAG",
+      "detik": 3.51,
+      "char": 1173,
+      "relevansi": 0.502,
+      "status": "ok"
+    }
+  ]
+}
